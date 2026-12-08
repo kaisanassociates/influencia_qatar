@@ -1,0 +1,38 @@
+# Render Blueprint: New + → Blueprint → pick this repo. Fill the "sync: false" values in the Render dashboard (they are never stored in git).
+services:
+  - type: web
+    name: influencia
+    runtime: node
+    region: singapore            # closest Render region to Kerala
+    plan: starter                # the free plan sleeps after 15 min idle (slow first visit); use starter or higher for the event
+    buildCommand: npm ci && npm run build
+    startCommand: npx next start -H 0.0.0.0 -p $PORT
+    healthCheckPath: /robots.txt # static, never touches the database, so a database blip can't restart the site
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 24
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_SITE_URL      # e.g. https://influencia.onrender.com or your own domain (no trailing slash). Needed at BUILD time.
+        sync: false
+      - key: NEXT_PUBLIC_SUPABASE_URL  # needed at BUILD time
+        sync: false
+      - key: NEXT_PUBLIC_SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: QR_SIGNING_SECRET
+        generateValue: true            # Render creates a random secret; keep it stable (changing it invalidates issued QR tickets)
+      - key: ADMIN_MFA
+        value: required
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: EMAIL_PROVIDER_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
