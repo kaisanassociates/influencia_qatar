@@ -1,23 +1,27 @@
 import type { Metadata } from "next";
 import { Anton, Outfit, Playfair_Display } from "next/font/google";
+import { getActiveEdition } from "@/modules/events/active-edition";
 import "./globals.css";
 
 const anton = Anton({ variable: "--font-anton", subsets: ["latin"], weight: "400" });
 const playfair = Playfair_Display({ variable: "--font-playfair", subsets: ["latin"] });
 const outfit = Outfit({ variable: "--font-outfit", subsets: ["latin"] });
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
-const description = "Programming 2027: Shaping the Year Ahead — Dr. Rashid Gazzali's Influencia, a 7-hour programming workshop on 19 December 2026 at Hotel Tiara, Calicut.";
-
-export const metadata: Metadata = {
-  ...(siteUrl ? { metadataBase: new URL(siteUrl) } : {}),
-  title: { default: "Influencia – Edition 3", template: "%s" },
-  description,
-  applicationName: "Influencia",
-  openGraph: { type: "website", siteName: "Influencia", locale: "en_IN", title: "Influencia – Edition 3", description },
-  twitter: { card: "summary_large_image", title: "Influencia – Edition 3", description },
-  formatDetection: { telephone: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const edition = await getActiveEdition();
+  const title = `${edition.title} · ${edition.editionLabel}`;
+  const description = `${edition.tagline} ${edition.dateLabel} at ${edition.venue}, ${edition.city}.`;
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+  return {
+    ...(siteUrl ? { metadataBase: new URL(siteUrl) } : {}),
+    title: { default: title, template: "%s" },
+    description,
+    applicationName: "Influencia",
+    openGraph: { type: "website", siteName: "Influencia", locale: "en", title, description },
+    twitter: { card: "summary_large_image", title, description },
+    formatDetection: { telephone: false },
+  };
+}
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

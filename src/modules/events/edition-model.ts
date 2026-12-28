@@ -3,7 +3,7 @@ import { defaultEndIso, formatDay, formatLongDate, formatMonthYearShort, formatW
 
 /** The columns of event_editions the public site may read (see migration 0017 for the column grant). */
 export interface EditionRow {
-  code: string; edition_number: number; subtitle: string | null;
+  code: string; edition_number: number; title: string | null; subtitle: string | null;
   starts_at: string | null; ends_at: string | null; venue_name: string | null; venue_city: string | null;
   capacity: number; registration_open: boolean;
 }
@@ -22,7 +22,7 @@ export function buildActiveEdition(row: EditionRow | null): ActiveEdition {
   const city = nz(row?.venue_city) ?? fallback.city;
   return {
     code: row?.code ?? fallback.code,
-    title: fallback.title,
+    title: nz(row?.title) ?? fallback.title,
     editionNumber: row?.edition_number ?? fallback.number,
     editionLabel: row ? `Edition ${row.edition_number}` : fallback.editionLabel,
     tagline: nz(row?.subtitle) ?? fallback.tagline,

@@ -14,7 +14,7 @@ export default async function Home() {
       <JsonLd data={{
         "@context": "https://schema.org", "@type": "Event", name: `${edition.title} – ${edition.editionLabel}`, description: edition.tagline,
         startDate: edition.startsAtIso, endDate: edition.endsAtIso, eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode", eventStatus: "https://schema.org/EventScheduled",
-        location: { "@type": "Place", name: edition.venue, address: { "@type": "PostalAddress", addressLocality: edition.shortCity, addressRegion: "Kerala", addressCountry: "IN" } },
+        location: { "@type": "Place", name: edition.venue, address: { "@type": "PostalAddress", addressLocality: edition.city } },
         organizer: { "@type": "Organization", name: "Influencia Team" }, performer: { "@type": "Person", name: edition.speaker },
       }} />
       <SiteHeader />

@@ -15,7 +15,7 @@ export function PrpFramework() {
         {pos.map((q, k) => (
           <g key={k} role="button" tabIndex={0} aria-label={prpPillars[k].title} aria-pressed={i === k} className="cursor-pointer outline-none"
             onClick={() => setI(k)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setI(k)}>
-            <motion.circle cx={q.x} cy={q.y} animate={{ r: i === k ? 46 : 36 }} fill={i === k ? "#B30E19" : "#790609"} stroke="white" strokeOpacity={i === k ? 0.9 : 0.35} />
+            <motion.circle cx={q.x} cy={q.y} animate={{ r: i === k ? 46 : 36 }} fill={i === k ? "#8A1538" : "#4D1028"} stroke="white" strokeOpacity={i === k ? 0.9 : 0.35} />
             <text x={q.x} y={q.y + 14} textAnchor="middle" fill="white" fontSize="40" fontFamily="var(--font-anton)">{prpPillars[k].letter}</text>
           </g>
         ))}
