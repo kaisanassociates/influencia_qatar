@@ -50,8 +50,8 @@ export async function HomeSection({ s }: { s: SectionRow }) {
         <div key={ct.name} className="rounded-2xl border border-white/20 p-6"><p className="text-xs uppercase tracking-[0.3em] text-gold">{ct.name}</p>
           <a href={`tel:+${ct.wa}`} className="mt-2 block text-xl">{ct.phone}</a>
           <a href={waLink(ct.wa, `Hello, I have a question about ${edition.title} ${edition.editionLabel}.`)} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-sm underline underline-offset-4">Chat on WhatsApp</a></div>))}</div>
-        <div className="mt-12"><ButtonLink href="/register">Reserve Your Seat</ButtonLink></div></Section>;
-    case "text": return <Section {...common}><Reveal><Markdown className="max-w-3xl text-lg text-charcoal/80">{c.body ?? ""}</Markdown></Reveal>{cta && c.cta_label && <div className="mt-8"><ButtonLink href={cta} variant="solid" external={!cta.startsWith("/")}>{c.cta_label}</ButtonLink></div>}</Section>;
-    case "cta": return <Section {...common} tone="dark">{c.body && <Markdown className="max-w-2xl text-lg text-white/85">{c.body}</Markdown>}{cta && c.cta_label && <div className="mt-8"><ButtonLink href={cta} external={!cta.startsWith("/")}>{c.cta_label}</ButtonLink></div>}</Section>;
+        <div className="mt-12"><ButtonLink href="/register" variant="home">Reserve Your Seat</ButtonLink></div></Section>;
+    case "text": return <Section {...common}><Reveal><Markdown className="max-w-3xl text-lg text-charcoal/80">{c.body ?? ""}</Markdown></Reveal>{cta && c.cta_label && <div className="mt-8"><ButtonLink href={cta} variant="home" external={!cta.startsWith("/")}>{c.cta_label}</ButtonLink></div>}</Section>;
+    case "cta": return <Section {...common} tone="dark">{c.body && <Markdown className="max-w-2xl text-lg text-white/85">{c.body}</Markdown>}{cta && c.cta_label && <div className="mt-8"><ButtonLink href={cta} variant="home" external={!cta.startsWith("/")}>{c.cta_label}</ButtonLink></div>}</Section>;
   }
 }
