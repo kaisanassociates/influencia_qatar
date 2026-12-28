@@ -6,6 +6,7 @@ import { getSections } from "@/modules/content/queries";
 import { JsonLd } from "@/components/public/JsonLd";
 import { getActiveEdition } from "@/modules/events/active-edition";
 import styles from "@/components/public/HomePage.module.css";
+import { CinematicIntro } from "@/components/public/CinematicIntro";
 
 export default async function Home() {
   const edition = await getActiveEdition();
@@ -18,6 +19,7 @@ export default async function Home() {
   ].filter(({ type }) => sections.some((section) => section.type === type)).map(({ href, label }) => ({ href, label }));
   return (
     <div className={styles.home}>
+      <CinematicIntro editionLabel={edition.editionLabel} />
       <JsonLd data={{
         "@context": "https://schema.org", "@type": "Event", name: `${edition.title} – ${edition.editionLabel}`, description: edition.tagline,
         startDate: edition.startsAtIso, endDate: edition.endsAtIso, eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode", eventStatus: "https://schema.org/EventScheduled",
