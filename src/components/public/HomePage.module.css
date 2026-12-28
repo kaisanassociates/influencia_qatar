@@ -1,0 +1,16 @@
+.home {
+  --brand-crimson: #c8102e;
+  --brand-maroon: #a50d26;
+  --brand-maroon-deep: #2b0a10;
+  --brand-maroon-base: #2b0a10;
+  --brand-warm-white: #fff1f3;
+  --brand-charcoal: #2b0a10;
+  --brand-gold: #c8102e;
+  --surface: #fff1f3;
+  --on-surface: #2b0a10;
+  --accent: #c8102e;
+  --gradient-hero: linear-gradient(90deg, #8e0b20, #c8102e);
+  min-height: 100vh;
+  background: #fff;
+  color: #2b0a10;
+}

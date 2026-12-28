@@ -5,31 +5,32 @@ import { getBranding, getContacts, getNav, getSocialLinks } from "@/modules/cont
 import { mediaUrl } from "@/modules/content/media";
 import Image from "next/image";
 
-export async function Footer() {
+export async function Footer({ variant = "default" }: { variant?: "default" | "home" }) {
+  const home = variant === "home";
   const [custom, social, branding, contacts, edition] = await Promise.all([getNav(), getSocialLinks(), getBranding(), getContacts(), getActiveEdition()]);
   const logo = mediaUrl(branding.logo_path);
   const nav = custom ? custom.filter((n) => n.visible) : [...defaultNav];
   return (
-    <footer className="relative isolate overflow-hidden bg-maroon-deep text-white/80">
-      <span aria-hidden className="qatar-geometry pointer-events-none absolute inset-0 opacity-30" />
+    <footer className={`relative isolate overflow-hidden ${home ? "border-t border-rose-100 bg-white text-charcoal/80" : "bg-maroon-deep text-white/80"}`}>
+      {!home && <span aria-hidden className="qatar-geometry pointer-events-none absolute inset-0 opacity-30" />}
       <div className="relative z-10 mx-auto grid max-w-7xl gap-10 px-5 py-14 md:grid-cols-3">
         <div>
-          {logo ? <Image src={logo} alt={branding.logo_alt || "Influencia"} width={220} height={56} className="h-12 w-auto max-w-[14rem] object-contain" /> : <p className="font-display text-3xl uppercase text-white">Influencia</p>}
-          <p className="mt-3 text-xs font-semibold uppercase tracking-[0.18em] text-gold">{edition.editionLabel}</p>
+          {logo ? <Image src={logo} alt={branding.logo_alt || "Influencia"} width={220} height={56} className="h-12 w-auto max-w-[14rem] object-contain" /> : <p className={`font-display text-3xl uppercase ${home ? "text-crimson" : "text-white"}`}>Influencia</p>}
+          <p className={`mt-3 text-xs font-semibold uppercase tracking-[0.18em] ${home ? "text-crimson" : "text-gold"}`}>{edition.editionLabel}</p>
           <p className="mt-2 text-sm">{edition.dateLabel}<br />{edition.venue}, {edition.city}</p>
         </div>
         <nav aria-label="Footer" className="grid grid-cols-2 gap-2 text-sm">
-          {nav.map((n) => <Link key={n.href} href={n.href} className="transition hover:text-gold">{n.label}</Link>)}
-          <Link href="/registration-status" className="transition hover:text-gold">Registration Status</Link>
-          <Link href="/certificates/verify" className="transition hover:text-gold">Verify Certificate</Link>
+          {nav.map((n) => <Link key={n.href} href={n.href} className={`transition ${home ? "hover:text-crimson" : "hover:text-gold"}`}>{n.label}</Link>)}
+          <Link href="/registration-status" className={`transition ${home ? "hover:text-crimson" : "hover:text-gold"}`}>Registration Status</Link>
+          <Link href="/certificates/verify" className={`transition ${home ? "hover:text-crimson" : "hover:text-gold"}`}>Verify Certificate</Link>
         </nav>
         <div className="text-sm">
-          {contacts.map((c) => <p key={c.name} className="mb-2">{c.name}: <a className="transition hover:text-gold" href={`tel:+${c.wa}`}>{c.phone}</a></p>)}
-          {social.length > 0 && <p className="mt-4 flex flex-wrap gap-4">{social.map((s) => <a key={s.platform} href={s.url} rel="noopener noreferrer" target="_blank" className="capitalize transition hover:text-gold">{s.platform}</a>)}</p>}
+          {contacts.map((c) => <p key={c.name} className="mb-2">{c.name}: <a className={`transition ${home ? "hover:text-crimson" : "hover:text-gold"}`} href={`tel:+${c.wa}`}>{c.phone}</a></p>)}
+          {social.length > 0 && <p className="mt-4 flex flex-wrap gap-4">{social.map((s) => <a key={s.platform} href={s.url} rel="noopener noreferrer" target="_blank" className={`capitalize transition ${home ? "hover:text-crimson" : "hover:text-gold"}`}>{s.platform}</a>)}</p>}
         </div>
       </div>
-      <div className="relative z-10 border-t border-white/15 px-5 py-5 text-center text-xs">
-        © {fallbackEdition.organizer.split(" / ")[1]} · <Link href="/privacy" className="hover:text-white">Privacy</Link> · <Link href="/terms" className="hover:text-white">Terms</Link>
+      <div className={`relative z-10 border-t px-5 py-5 text-center text-xs ${home ? "border-charcoal/10" : "border-white/15"}`}>
+        © {fallbackEdition.organizer.split(" / ")[1]} · <Link href="/privacy" className={`transition ${home ? "hover:text-crimson" : "hover:text-white"}`}>Privacy</Link> · <Link href="/terms" className={`transition ${home ? "hover:text-crimson" : "hover:text-white"}`}>Terms</Link>
       </div>
     </footer>
   );

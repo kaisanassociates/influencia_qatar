@@ -1,8 +1,8 @@
 import Image from "next/image";
+import Link from "next/link";
 import fs from "node:fs";
 import path from "node:path";
 import { getActiveEdition } from "@/modules/events/active-edition";
-import { CircleField } from "@/components/motion/CircleField";
 import { TextReveal } from "@/components/motion/TextReveal";
 import { Countdown } from "@/components/motion/Countdown";
 import { ImageReveal } from "@/components/motion/ImageReveal";
@@ -28,65 +28,77 @@ export async function Hero() {
   const circle = !!uploaded && b.speaker_style === "circle";
   const alt = b.speaker_alt || edition.speaker;
   return (
-    <section className="relative isolate overflow-hidden bg-[image:var(--gradient-hero)] text-white">
-      <span aria-hidden className="qatar-geometry pointer-events-none absolute inset-0 -z-10 opacity-90" />
-      <CircleField className="absolute -left-48 -top-48 -z-10 w-[44rem] opacity-45 sm:w-[56rem]" />
-      <CircleField className="absolute -bottom-64 -right-48 -z-10 w-[40rem] opacity-35 sm:w-[52rem]" />
-
-      <div className="mx-auto grid min-h-[88svh] max-w-7xl items-center gap-12 px-5 pb-16 pt-32 lg:grid-cols-[1.08fr_0.92fr] lg:pb-20">
+    <section className="relative overflow-hidden bg-white text-charcoal">
+      <div aria-hidden className="pointer-events-none absolute -right-40 top-20 h-[32rem] w-[32rem] rounded-full bg-warm blur-3xl" />
+      <div className="mx-auto grid min-h-[82svh] max-w-6xl items-center gap-8 px-5 pb-10 pt-32 lg:grid-cols-[1fr_0.9fr] lg:gap-14 lg:pb-12">
         <div className="relative z-10">
           <Reveal>
-            <p className="inline-flex items-center gap-3 rounded-full border border-white/20 bg-white/5 px-4 py-2 text-xs font-medium uppercase tracking-[0.22em] text-white/90 backdrop-blur">
-              <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-gold" />
-              {edition.editionLabel}
+            <p className="inline-flex items-center gap-2 rounded-full border border-crimson/15 bg-warm px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-crimson">
+              <span aria-hidden className="h-2 w-2 rounded-full bg-crimson" />
+              Influencia · {edition.editionLabel}
             </p>
           </Reveal>
-          <h1 className="mt-8 font-serif text-[clamp(4rem,10vw,8.5rem)] font-medium leading-[0.92] tracking-[-0.055em]">
+          <h1 className="mt-7 max-w-3xl font-sans text-[clamp(2.6rem,6.3vw,5rem)] font-semibold leading-[1.02] tracking-[-0.055em] text-crimson">
             <TextReveal text={edition.title} delay={0.05} />
           </h1>
           <Reveal delay={0.15}>
-            <p className="mt-5 max-w-xl font-serif text-2xl leading-snug text-white/90 sm:text-3xl">{edition.tagline}</p>
-            <p className="mt-4 max-w-lg text-base leading-relaxed text-white/75 sm:text-lg">{edition.duration} with {edition.speaker}</p>
+            <p className="mt-5 max-w-xl text-xl leading-snug text-charcoal sm:text-2xl">{edition.tagline}</p>
+            <p className="mt-3 max-w-lg text-base leading-relaxed text-charcoal/70 sm:text-lg">{edition.duration} with {edition.speaker}</p>
           </Reveal>
-          <Reveal delay={0.2} className="mt-8 grid max-w-xl grid-cols-2 gap-3">
-            <div className="rounded-2xl border border-white/15 bg-black/10 p-4 backdrop-blur-sm sm:p-5">
-              <p className="text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-gold">Date</p>
-              <p className="mt-2 font-serif text-lg sm:text-xl">{edition.day} {edition.monthYear}</p>
-              <p className="mt-1 text-sm text-white/65">{edition.weekday}</p>
-            </div>
-            <div className="rounded-2xl border border-white/15 bg-black/10 p-4 backdrop-blur-sm sm:p-5">
-              <p className="text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-gold">Venue</p>
-              <p className="mt-2 font-serif text-lg sm:text-xl">{edition.venue}</p>
-              <p className="mt-1 text-sm text-white/65">{edition.city}</p>
-            </div>
-          </Reveal>
-          <Reveal delay={0.25} className="mt-7"><Countdown targetIso={edition.startsAtIso} endIso={edition.endsAtIso} /></Reveal>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <ButtonLink href="/register">Reserve Your Seat</ButtonLink>
-            <ButtonLink href="/programme" variant="ghost">Explore the Programme</ButtonLink>
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            <ButtonLink href="/register" variant="home">Reserve your seat</ButtonLink>
+            <Link href="/programme" className="inline-flex items-center gap-2 rounded-lg border border-crimson/20 px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-charcoal transition hover:bg-warm">
+              Explore the programme <span aria-hidden className="text-crimson">→</span>
+            </Link>
           </div>
+          <p className="mt-4 text-sm text-charcoal/65">Limited to {edition.capacity} seats · {edition.editionLabel}</p>
+          <Reveal delay={0.3} className="mt-7"><Countdown targetIso={edition.startsAtIso} endIso={edition.endsAtIso} variant="light" /></Reveal>
         </div>
 
-        <ImageReveal delay={0.2} className={`relative mx-auto aspect-[4/5] w-full max-w-md ${photo ? "" : "hidden lg:block"}`}>
-          <div aria-hidden className="absolute inset-[5%] rounded-[2rem] border border-gold/40 bg-white/5 shadow-[0_32px_100px_rgba(0,0,0,0.28)] backdrop-blur-sm" />
-          <div aria-hidden className="absolute inset-[9%] rounded-[1.5rem] border border-white/15" />
+        <ImageReveal delay={0.2} className="relative mx-auto aspect-[4/5] w-full max-w-md">
+          <div aria-hidden className="absolute inset-[5%] rounded-[48%_48%_1.5rem_1.5rem] border border-crimson/15 bg-warm shadow-[0_32px_90px_rgba(43,10,16,0.12)]" />
+          <div aria-hidden className="qatar-geometry absolute inset-[8%] overflow-hidden rounded-[48%_48%_1.2rem_1.2rem] bg-[image:var(--gradient-hero)] opacity-90" />
+          <div aria-hidden className="absolute inset-[10%] rounded-[45%_45%_1rem_1rem] border border-white/35" />
           {photo && circle ? (
-            <div className="absolute inset-[10%] overflow-hidden rounded-full border border-gold/50 bg-black/10 p-2">
+            <div className="absolute inset-[12%] overflow-hidden rounded-full border border-white/50 bg-white/10 p-2">
               <div className="relative h-full w-full overflow-hidden rounded-full">
-                <Image src={photo} alt={alt} fill priority sizes="(min-width:1024px) 36vw, 80vw" className="object-cover object-top" />
+                <Image src={photo} alt={alt} fill preload sizes="(min-width:1024px) 36vw, 80vw" className="object-cover object-top" />
               </div>
             </div>
           ) : photo ? (
             <div className="absolute inset-[8%]">
-              <Image src={photo} alt={alt} fill priority sizes="(min-width:1024px) 40vw, 90vw" className="object-contain object-bottom" />
+              <Image src={photo} alt={alt} fill preload sizes="(min-width:1024px) 40vw, 90vw" className="object-contain object-bottom" />
             </div>
           ) : (
-            <div className="absolute inset-0 flex items-end justify-center pb-8 text-center text-sm uppercase tracking-[0.24em] text-white/75">
-              {edition.speaker}
+            <div className="absolute inset-[12%] flex items-center justify-center rounded-[45%_45%_1rem_1rem] bg-gradient-to-b from-crimson/10 to-crimson/25 p-8 text-center text-sm uppercase tracking-[0.24em] text-crimson">
+              {edition.editionLabel}
             </div>
           )}
-          <div aria-hidden className="absolute bottom-[4%] left-[12%] h-1 w-20 rounded-full bg-gold" />
+          <div className="absolute bottom-[5%] left-[4%] rounded-xl border border-rose-200 bg-white px-4 py-3 shadow-lg">
+            <p className="font-semibold text-charcoal">{edition.speaker}</p>
+            <p className="mt-1 text-xs uppercase tracking-[0.16em] text-crimson">{edition.editionLabel}</p>
+          </div>
         </ImageReveal>
+        <aside aria-label="Event details" className="grid gap-5 rounded-2xl border border-rose-200 bg-warm p-5 sm:grid-cols-2 lg:col-span-2 lg:grid-cols-4 lg:gap-0 lg:divide-x lg:divide-rose-200 lg:p-6">
+          <div className="sm:col-span-2 lg:col-span-1 lg:px-4 lg:first:pl-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-crimson">{edition.editionLabel}</p>
+            <p className="mt-2 font-semibold">{edition.title}</p>
+          </div>
+          <div className="lg:px-5">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-charcoal/55">Date</p>
+            <p className="mt-2 font-semibold">{edition.dateLabel}</p>
+          </div>
+          <div className="lg:px-5">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-charcoal/55">Venue</p>
+            <p className="mt-2 font-semibold">{edition.venue}</p>
+            <p className="mt-1 text-sm text-charcoal/65">{edition.city}</p>
+          </div>
+          <div className="lg:px-5 lg:pr-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-charcoal/55">Duration · Capacity</p>
+            <p className="mt-2 font-semibold">{edition.duration} · {edition.capacity} seats</p>
+            <p className="mt-1 text-sm text-charcoal/65">With {edition.speaker}</p>
+          </div>
+        </aside>
       </div>
     </section>
   );
