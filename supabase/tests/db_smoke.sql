@@ -1,9 +1,17 @@
 -- Run against a scratch DB after migrations. Prints PASS/FAIL lines.
 \set ON_ERROR_STOP off
 update event_editions set capacity = 1 where code='INF3';
+insert into referral_codes (edition_id,code,offer_amount,max_uses)
+select id,'SMOKE27',100,1 from event_editions where code='INF3';
 set role service_role;
 select 'PASS register' where (select reference from register_for_edition('INF3',
-  '{"full_name":"Test One","email":"a@example.test","mobile":"9000000001","category":"student"}')) like 'INF3-%';
+  '{"full_name":"Test One","email":"a@example.test","mobile":"9000000001","category":"student","referral_code":"SMOKE27"}')) like 'IRGQA27%';
+select 'PASS referral redeemed' where (select count(*) from referral_redemptions r
+  join referral_codes c on c.id=r.referral_code_id where c.code='SMOKE27')=1;
+do $$ begin
+  perform register_for_edition('INF3','{"full_name":"Another One","email":"aa@example.test","mobile":"9000000003","category":"student","referral_code":"SMOKE27"}');
+  raise notice 'FAIL referral use limit ignored';
+exception when others then raise notice 'PASS referral use limit enforced: %', sqlerrm; end $$;
 select 'PASS duplicate blocked' where not exists (select 1) and false;
 do $$ begin
   perform register_for_edition('INF3','{"full_name":"Test One","email":"A@example.test","mobile":"9000000001","category":"student"}');

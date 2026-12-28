@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { summarizePayments, summarizeRegistrations } from "@/modules/admin/stats";
 import { csvCell, toCsv } from "@/modules/admin/csv";
-import { adminUserSchema, editionSettingsSchema, isoToIstInput, istToIso, paymentSettingsSchema } from "@/modules/admin/schemas";
+import { adminUserSchema, editionSettingsSchema, isoToIstInput, istToIso, paymentSettingsSchema, referralCodeSchema } from "@/modules/admin/schemas";
 import { can, PERMISSIONS, ROLE_PERMISSIONS } from "@/lib/rbac";
 
 describe("dashboard stats", () => {
@@ -70,6 +70,13 @@ describe("settings validation", () => {
     expect(adminUserSchema.parse(base).email).toBe("a@x.com");
     expect(adminUserSchema.safeParse({ ...base, password: "short" }).success).toBe(false);
     expect(adminUserSchema.safeParse({ ...base, role: "root" }).success).toBe(false);
+  });
+  it("referral codes require a safe code, positive offer and finite use count", () => {
+    const base = { edition_id: "00000000-0000-4000-8000-000000000000", code: "friends-27", offer_amount: "100", max_uses: "5" };
+    expect(referralCodeSchema.parse(base)).toMatchObject({ code: "FRIENDS-27", offer_amount: 100, max_uses: 5 });
+    expect(referralCodeSchema.safeParse({ ...base, offer_amount: "0" }).success).toBe(false);
+    expect(referralCodeSchema.safeParse({ ...base, max_uses: "1.5" }).success).toBe(false);
+    expect(referralCodeSchema.safeParse({ ...base, code: "not a code" }).success).toBe(false);
   });
 });
 

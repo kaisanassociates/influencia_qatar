@@ -11,6 +11,9 @@ const MESSAGES: Record<string, string> = {
   registration_closed: "Registration is currently closed.",
   deadline_passed: "The registration deadline has passed.",
   duplicate_registration: "This email is already registered for this edition. Use Registration Status to check it.",
+  invalid_referral_code: "That referral code is not valid for this edition.",
+  referral_code_exhausted: "That referral code has reached its use limit.",
+  referral_already_used: "This participant has already used that referral code.",
   capacity_full: "All seats are currently taken. Please contact the team about the waiting list.",
   edition_not_found: "This edition could not be found.",
   rate_limited: "Too many attempts from your network. Please wait a few minutes and try again, or contact the team on WhatsApp.",
@@ -32,12 +35,12 @@ export function RegistrationForm({ editionTitle, editionLabel, officeWa }: { edi
     return (
       <div role="status" className="rounded-2xl border border-crimson/20 bg-white p-8">
         <p className="text-xs uppercase tracking-[0.3em] text-crimson">Registration received</p>
-        <h2 className="mt-2 font-serif text-3xl">Your reference</h2>
+        <h2 className="mt-2 font-serif text-3xl">Your registration ID</h2>
         <p className="mt-3 select-all font-display text-5xl tracking-wider text-crimson">{state.reference}</p>
-        <p className="mt-4 text-charcoal/80">Keep this reference. Your seat is confirmed only after payment is verified and the organizers approve your registration.</p>
+        <p className="mt-4 text-charcoal/80">Keep this ID. Your seat is confirmed only after payment is verified and the organizers approve your registration.</p>
         <div className="mt-6 flex flex-wrap gap-4 text-sm font-semibold">
           <Link href="/registration-status" className="text-crimson underline underline-offset-4">Check status</Link>
-          {officeWa && <a href={waLink(officeWa, `Hello, I registered for ${editionTitle} ${editionLabel}. My reference is ${state.reference}.`)} target="_blank" rel="noopener noreferrer" className="text-crimson underline underline-offset-4">Message the office on WhatsApp</a>}
+          {officeWa && <a href={waLink(officeWa, `Hello, I registered for ${editionTitle} ${editionLabel}. My registration ID is ${state.reference}.`)} target="_blank" rel="noopener noreferrer" className="text-crimson underline underline-offset-4">Message the office on WhatsApp</a>}
         </div>
         <PaymentPanel reference={state.reference} contact={email} />
       </div>
@@ -71,6 +74,9 @@ export function RegistrationForm({ editionTitle, editionLabel, officeWa }: { edi
             <option value="" disabled>Select…</option>
             {CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
           </select>
+        </Field>
+        <Field label="Referral code (optional)" name="referral_code" errors={e("referral_code")} hint="Enter a code provided by the event team">
+          <input {...sel("referral_code")} autoCapitalize="characters" autoComplete="off" />
         </Field>
         <Field label="Attended a previous Influencia?" name="previous_participation" errors={e("previous_participation")}>
           <select {...sel("previous_participation")} defaultValue="no"><option value="no">No</option><option value="yes">Yes</option></select>

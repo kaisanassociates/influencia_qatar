@@ -54,6 +54,10 @@ async function auth(creds: Record<string, unknown>, d: Deps): Promise<StatusReco
   return authenticateRegistrant(creds, d.reg);
 }
 
+function discountsFor(registration: StatusRecord, method: MethodSetting): Discount[] {
+  return [...method.discounts, ...(registration.referralDiscount ? [registration.referralDiscount] : [])];
+}
+
 export async function getPaymentView(creds: Record<string, unknown>, d: Deps): Promise<PayResult<{ view: PaymentView }>> {
   const r = await auth(creds, d); if (!r) return { ok: false, error: "unauthorized" };
   const [settings, payment] = await Promise.all([d.pay.listMethods(r.editionId), d.pay.getLivePayment(r.registrationId)]);
@@ -61,7 +65,7 @@ export async function getPaymentView(creds: Record<string, unknown>, d: Deps): P
   const methods: PublicMethod[] = settings
     .filter((m) => (m.provider === "razorpay" ? d.razorpay !== null : true))
     .filter((m) => !m.deadline || now <= new Date(m.deadline))
-    .map((m) => { const f = computeFee(m.feeAmount, m.discounts, m.currency, now);
+    .map((m) => { const f = computeFee(m.feeAmount, discountsFor(r, m), m.currency, now);
       return { code: m.code, label: m.label, amount: f.final, baseFee: f.baseFee, discountLabel: f.discountApplied?.label ?? null, currency: m.currency, config: publicConfig(m.code, m.config) }; });
   return { ok: true, view: { registrationStatus: r.status, methods,
     payment: payment ? { id: payment.id, status: payment.status, amount: payment.amount, currency: payment.currency, method: payment.method, rejectionReason: payment.rejectionReason } : null } };
@@ -74,7 +78,7 @@ export async function choosePayment(creds: Record<string, unknown>, method: stri
   if (!settings || (settings.provider === "razorpay" && !d.razorpay)) return { ok: false, error: "method_unavailable" };
   const now = d.now ?? new Date();
   if (settings.deadline && now > new Date(settings.deadline)) return { ok: false, error: "method_unavailable" };
-  const fee = computeFee(settings.feeAmount, settings.discounts, settings.currency, now); // amount always from stored settings
+  const fee = computeFee(settings.feeAmount, discountsFor(r, settings), settings.currency, now); // amount always from stored settings
   try {
     const id = await d.pay.createPayment(r.registrationId, method, fee.final, fee.discountApplied ? [fee.discountApplied] : []);
     return { ok: true, paymentId: id };

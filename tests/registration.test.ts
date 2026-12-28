@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { normalizePhone, registrationSchema } from "@/modules/registration/schemas";
+import { normalizePhone, registrationSchema, statusLookupSchema } from "@/modules/registration/schemas";
 import { lookupStatus, registerParticipant, type Availability, type RegistrationRepository, type StatusRecord } from "@/modules/registration/service";
 import { rateLimit, resetRateLimits } from "@/lib/rate-limit";
 
@@ -39,6 +39,12 @@ describe("schemas", () => {
     expect(r.email).toBe("test@example.com");
     expect(r.mobile).toBe("+919876543210");
   });
+  it("normalizes optional referral codes and accepts new and legacy registration IDs", () => {
+    expect(registrationSchema.parse({ ...valid, referral_code: " welcome-27 " }).referral_code).toBe("WELCOME-27");
+    expect(registrationSchema.safeParse({ ...valid, referral_code: "invalid code" }).success).toBe(false);
+    expect(statusLookupSchema.safeParse({ reference: "IRGQA27001", contact: "test@example.com" }).success).toBe(true);
+    expect(statusLookupSchema.safeParse({ reference: "INF3-ABC234", contact: "test@example.com" }).success).toBe(true);
+  });
   it("rejects bad category, email, missing consent", () => {
     const r = registrationSchema.safeParse({ ...valid, category: "alien", email: "x", consent: undefined });
     expect(r.success).toBe(false);
@@ -53,10 +59,11 @@ describe("schemas", () => {
 describe("registerParticipant", () => {
   it("succeeds and sends cleaned data without consent/honeypot", async () => {
     const seen: Record<string, unknown>[] = [];
-    const r = await registerParticipant("INF3", valid, fakeRepo({}, seen));
+    const r = await registerParticipant("INF3", { ...valid, referral_code: " friends-27 " }, fakeRepo({}, seen));
     expect(r).toEqual({ ok: true, reference: "INF3-ABC234" });
     expect(seen[0]).not.toHaveProperty("consent");
     expect(seen[0].whatsapp).toBeNull();
+    expect(seen[0].referral_code).toBe("FRIENDS-27");
   });
   it("returns field errors on invalid input and never hits the repo", async () => {
     const r = await registerParticipant("INF3", { ...valid, email: "bad" }, fakeRepo());

@@ -2,7 +2,8 @@ import { normalizePhone, registrationSchema, statusLookupSchema, type Registrati
 
 export type RegistrationErrorCode =
   | "validation" | "registration_closed" | "deadline_passed" | "duplicate_registration"
-  | "capacity_full" | "edition_not_found" | "unavailable" | "rate_limited";
+  | "capacity_full" | "edition_not_found" | "invalid_referral_code" | "referral_code_exhausted"
+  | "referral_already_used" | "unavailable" | "rate_limited";
 
 export type RegisterResult =
   | { ok: true; reference: string }
@@ -19,9 +20,13 @@ export interface RegistrationRepository {
 export interface StatusRecord {
   registrationId: string; editionId: string; reference: string; status: string; fullName: string; email: string; mobile: string; whatsapp: string | null;
   editionTitle: string; whatsappGroupUrl: string | null; paymentStatus: string | null;
+  referralDiscount?: { label: string; type: "fixed"; value: number } | null;
 }
 
-const KNOWN = new Set(["registration_closed", "deadline_passed", "duplicate_registration", "edition_not_found"]);
+const KNOWN = new Set([
+  "registration_closed", "deadline_passed", "duplicate_registration", "edition_not_found",
+  "invalid_referral_code", "referral_code_exhausted", "referral_already_used",
+]);
 
 export async function registerParticipant(
   editionCode: string, raw: Record<string, unknown>, repo: RegistrationRepository, now = new Date(),

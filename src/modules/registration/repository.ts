@@ -31,10 +31,15 @@ export const supabaseRegistrationRepository: RegistrationRepository = {
       .eq("reference", reference).maybeSingle();
     if (error) throw error;
     if (!data) return null;
+    const { data: redemption, error: redemptionError } = await db.from("referral_redemptions")
+      .select("discount_amount,referral_codes(code)").eq("registration_id", data.id).maybeSingle();
+    if (redemptionError) throw redemptionError;
     const p = data.participants as unknown as { full_name: string; email: string; mobile: string; whatsapp: string | null };
     const e = data.event_editions as unknown as { title: string; whatsapp_group_url: string | null };
     const pays = ((data.payments ?? []) as { status: string; created_at: string }[]).sort((a, b) => b.created_at.localeCompare(a.created_at));
+    const referral = redemption as unknown as { discount_amount: number | string; referral_codes: { code: string } | null } | null;
     return { registrationId: data.id, editionId: data.edition_id, reference: data.reference, status: data.status, fullName: p.full_name, email: p.email, mobile: p.mobile, whatsapp: p.whatsapp,
-      editionTitle: e.title, whatsappGroupUrl: e.whatsapp_group_url, paymentStatus: pays[0]?.status ?? null };
+      editionTitle: e.title, whatsappGroupUrl: e.whatsapp_group_url, paymentStatus: pays[0]?.status ?? null,
+      referralDiscount: referral ? { label: `Referral ${referral.referral_codes?.code ?? ""}`.trim(), type: "fixed", value: Number(referral.discount_amount) } : null };
   },
 };

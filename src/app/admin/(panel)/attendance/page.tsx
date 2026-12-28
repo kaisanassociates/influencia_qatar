@@ -19,7 +19,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       <Card title="QR check-in"><Scanner editionCode={edition.code} /></Card>
       <Card title="Manual check-in & corrections" className="mt-6">
         <form className="mb-4 flex gap-2"><input type="hidden" name="edition" value={edition.code} /><input name="q" defaultValue={sp.q} placeholder="Search confirmed participants" aria-label="Search" className={field} /><button className={btn}>Search</button></form>
-        <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr><Th>Participant</Th><Th>Reference</Th><Th>Check-in</Th><Th /></tr></thead><tbody className="divide-y divide-charcoal/5">
+        <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr><Th>Participant</Th><Th>Registration ID</Th><Th>Check-in</Th><Th /></tr></thead><tbody className="divide-y divide-charcoal/5">
           {rows.map((r) => { const at = attendedOf(r.attendance); return (
             <tr key={r.id}><Td>{r.participants.full_name}<div className="text-xs text-charcoal/60">{r.participants.organization}</div></Td><Td>{r.reference}</Td>
               <Td>{at ? <span className="text-emerald-800">{when(at.checked_in_at)} ({at.method})</span> : <span className="text-charcoal/50">—</span>}</Td>
