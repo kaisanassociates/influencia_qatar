@@ -33,17 +33,17 @@ describe("event phase (countdown states)", () => {
 });
 
 describe("active edition: database overrides, constants are the fallback", () => {
-  const row: EditionRow = { code: "INF4", edition_number: 4, subtitle: "New theme", starts_at: "2027-03-06T04:30:00+00:00", ends_at: null, venue_name: "Grand Hall", venue_city: "Kochi", capacity: 120, registration_open: true };
+  const row: EditionRow = { code: "INF4", edition_number: 4, title: "Qatar Edition", subtitle: "New theme", starts_at: "2027-03-06T04:30:00+00:00", ends_at: null, venue_name: "Grand Hall", venue_city: "Kochi", capacity: 120, registration_open: true };
   it("uses DB values", () => {
     const e = buildActiveEdition(row);
-    expect(e).toMatchObject({ code: "INF4", editionLabel: "Edition 4", venue: "Grand Hall", city: "Kochi", shortCity: "Kochi", capacity: 120, registrationOpen: true, tagline: "New theme", fromDatabase: true });
+    expect(e).toMatchObject({ code: "INF4", title: "Qatar Edition", editionLabel: "Edition 4", venue: "Grand Hall", city: "Kochi", shortCity: "Kochi", capacity: 120, registrationOpen: true, tagline: "New theme", fromDatabase: true });
     expect(e.dateLabel).toBe("6 March 2027"); expect(e.endsAtIso).toBe("2027-03-06T23:59:59+05:30");
   });
   it("falls back field by field when the DB is empty or has nulls", () => {
     const f = buildActiveEdition(null);
     expect(f.code).toBe("INF3"); expect(f.fromDatabase).toBe(false); expect(f.registrationOpen).toBeNull();
-    const partial = buildActiveEdition({ ...row, starts_at: null, venue_name: null, venue_city: null, subtitle: "  " });
-    expect(partial.startsAtIso).toBe(f.startsAtIso); expect(partial.venue).toBe(f.venue); expect(partial.tagline).toBe(f.tagline);
+    const partial = buildActiveEdition({ ...row, title: "  ", starts_at: null, venue_name: null, venue_city: null, subtitle: "  " });
+    expect(partial.title).toBe(f.title); expect(partial.startsAtIso).toBe(f.startsAtIso); expect(partial.venue).toBe(f.venue); expect(partial.tagline).toBe(f.tagline);
   });
 });
 

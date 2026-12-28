@@ -6,13 +6,13 @@ export function Section({ id, eyebrow, title, children, tone = "light" }: {
 }) {
   const bg = tone === "dark" ? "bg-maroon-deep text-white" : tone === "white" ? "bg-white" : "bg-warm";
   return (
-    <section id={id} className={`${bg} py-20 sm:py-28`}>
+    <section id={id} className={`relative py-20 sm:py-28 ${bg}`}>
       <div className="mx-auto max-w-7xl px-5">
         <Reveal>
-          {eyebrow && <p className={`text-xs uppercase tracking-[0.35em] ${tone === "dark" ? "text-gold" : "text-crimson"}`}>{eyebrow}</p>}
-          <h2 className="mt-3 max-w-3xl font-serif text-4xl leading-tight sm:text-5xl">{title}</h2>
+          {eyebrow && <p className={`inline-flex border-b border-gold/70 pb-2 text-xs font-semibold uppercase tracking-[0.28em] ${tone === "dark" ? "text-gold" : "text-crimson"}`}>{eyebrow}</p>}
+          <h2 className="mt-4 max-w-3xl font-serif text-4xl leading-[1.08] tracking-tight sm:text-5xl">{title}</h2>
         </Reveal>
-        <div className="mt-12">{children}</div>
+        <div className="mt-10 sm:mt-12">{children}</div>
       </div>
     </section>
   );

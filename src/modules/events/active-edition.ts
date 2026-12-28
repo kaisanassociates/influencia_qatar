@@ -3,7 +3,7 @@ import { createPublicClient } from "@/lib/supabase/public";
 import { CONTENT_TAG } from "@/modules/content/queries";
 import { buildActiveEdition, type ActiveEdition, type EditionRow } from "./edition-model";
 
-const COLS = "code,edition_number,subtitle,starts_at,ends_at,venue_name,venue_city,capacity,registration_open";
+const COLS = "code,edition_number,title,subtitle,starts_at,ends_at,venue_name,venue_city,capacity,registration_open";
 
 /**
  * The edition the public site is about: the one marked "featured", otherwise the newest upcoming/active one.

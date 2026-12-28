@@ -1,21 +1,29 @@
-/* Influencia brand tokens — single source of truth.
-   Initial values from the brief; sampled against the Edition 3 poster in Phase 2. */
+/* Influencia public brand palette: Qatar maroon, warm ivory and muted brass. */
 :root {
-  --brand-crimson: #b30e19;
-  --brand-maroon-deep: #790609;
-  --brand-maroon: #80070c;
-  --brand-maroon-base: #730305; /* poster bottom, sampled */
+  --brand-crimson: #8a1538;
+  --brand-maroon-deep: #4d1028;
+  --brand-maroon: #6f1533;
+  --brand-maroon-base: #350b1c;
   --brand-white: #ffffff;
-  --brand-warm-white: #f7f3f0;
-  --brand-charcoal: #1c1717;
-  --brand-gold: #d6ad50;
+  --brand-warm-white: #f7f4ee;
+  --brand-charcoal: #211a1d;
+  --brand-gold: #c6a15b;
 
   --surface: var(--brand-warm-white);
   --on-surface: var(--brand-charcoal);
   --accent: var(--brand-crimson);
 
-  --gradient-hero: linear-gradient(180deg, var(--brand-crimson) 0%, var(--brand-maroon) 70%, var(--brand-maroon-base) 100%);
+  --gradient-hero: radial-gradient(ellipse at 82% 18%, rgb(198 161 91 / 18%), transparent 34%), linear-gradient(132deg, #7a1737 0%, var(--brand-maroon-deep) 64%, var(--brand-maroon-base) 100%);
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --radius: 0.75rem;
+}
+
+.qatar-geometry {
+  background-image:
+    linear-gradient(45deg, rgb(255 255 255 / 5%) 25%, transparent 25%, transparent 75%, rgb(255 255 255 / 5%) 75%),
+    linear-gradient(45deg, rgb(255 255 255 / 5%) 25%, transparent 25%, transparent 75%, rgb(255 255 255 / 5%) 75%);
+  background-position: 0 0, 18px 18px;
+  background-size: 36px 36px;
+  mask-image: radial-gradient(ellipse at 82% 22%, black, transparent 70%);
 }

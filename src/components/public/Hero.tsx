@@ -29,45 +29,63 @@ export async function Hero() {
   const alt = b.speaker_alt || edition.speaker;
   return (
     <section className="relative isolate overflow-hidden bg-[image:var(--gradient-hero)] text-white">
-      <CircleField className="absolute -left-40 -top-40 -z-10 w-[40rem] opacity-80 sm:w-[52rem]" />
-      <CircleField className="absolute -bottom-52 -right-40 -z-10 w-[36rem] opacity-70 sm:w-[48rem]" />
-      <span aria-hidden className="absolute right-[-2%] top-16 -z-10 select-none font-display text-[22vw] uppercase leading-none text-black/10">{edition.editionLabel.replace(/\s/g, "")}</span>
+      <span aria-hidden className="qatar-geometry pointer-events-none absolute inset-0 -z-10 opacity-90" />
+      <CircleField className="absolute -left-48 -top-48 -z-10 w-[44rem] opacity-45 sm:w-[56rem]" />
+      <CircleField className="absolute -bottom-64 -right-48 -z-10 w-[40rem] opacity-35 sm:w-[52rem]" />
 
-      <div className="mx-auto grid min-h-[85svh] sm:min-h-[100svh] max-w-7xl items-center gap-8 px-5 pb-16 pt-28 lg:grid-cols-[1.15fr_0.85fr]">
-        <div>
-          <TextReveal as="p" text="Programming 2027" className="font-serif text-3xl sm:text-5xl" delay={0.1} />
-          <h1 className="mt-2 font-display text-[clamp(4.5rem,17vw,12rem)] uppercase leading-[0.85] tracking-tight drop-shadow-[0_6px_0_rgba(0,0,0,0.18)]">
-            <TextReveal text="Influencia" delay={0.05} />
+      <div className="mx-auto grid min-h-[88svh] max-w-7xl items-center gap-12 px-5 pb-16 pt-32 lg:grid-cols-[1.08fr_0.92fr] lg:pb-20">
+        <div className="relative z-10">
+          <Reveal>
+            <p className="inline-flex items-center gap-3 rounded-full border border-white/20 bg-white/5 px-4 py-2 text-xs font-medium uppercase tracking-[0.22em] text-white/90 backdrop-blur">
+              <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-gold" />
+              {edition.editionLabel}
+            </p>
+          </Reveal>
+          <h1 className="mt-8 font-serif text-[clamp(4rem,10vw,8.5rem)] font-medium leading-[0.92] tracking-[-0.055em]">
+            <TextReveal text={edition.title} delay={0.05} />
           </h1>
-          <Reveal delay={0.15}><p className="mt-3 text-lg tracking-[0.55em] sm:text-2xl">{edition.editionLabel.toUpperCase()}</p></Reveal>
-          <Reveal delay={0.2}>
-            <p className="mt-8 text-2xl font-semibold">{edition.speaker}’s</p>
-            <p className="mt-1 max-w-md text-lg text-white/85">{edition.duration} Programming Workshop — {edition.tagline}</p>
+          <Reveal delay={0.15}>
+            <p className="mt-5 max-w-xl font-serif text-2xl leading-snug text-white/90 sm:text-3xl">{edition.tagline}</p>
+            <p className="mt-4 max-w-lg text-base leading-relaxed text-white/75 sm:text-lg">{edition.duration} with {edition.speaker}</p>
           </Reveal>
-          <Reveal delay={0.25} className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-2 text-white/90">
-            <span><strong className="font-display text-4xl text-white">{edition.day}</strong> <span className="uppercase tracking-widest">{edition.monthYear} · {edition.weekday}</span></span>
-            <span>{edition.venue}, {edition.shortCity}</span>
+          <Reveal delay={0.2} className="mt-8 grid max-w-xl grid-cols-2 gap-3">
+            <div className="rounded-2xl border border-white/15 bg-black/10 p-4 backdrop-blur-sm sm:p-5">
+              <p className="text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-gold">Date</p>
+              <p className="mt-2 font-serif text-lg sm:text-xl">{edition.day} {edition.monthYear}</p>
+              <p className="mt-1 text-sm text-white/65">{edition.weekday}</p>
+            </div>
+            <div className="rounded-2xl border border-white/15 bg-black/10 p-4 backdrop-blur-sm sm:p-5">
+              <p className="text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-gold">Venue</p>
+              <p className="mt-2 font-serif text-lg sm:text-xl">{edition.venue}</p>
+              <p className="mt-1 text-sm text-white/65">{edition.city}</p>
+            </div>
           </Reveal>
-          <Reveal delay={0.3} className="mt-8"><Countdown targetIso={edition.startsAtIso} endIso={edition.endsAtIso} /></Reveal>
-          <div className="mt-9 flex flex-wrap gap-4">
+          <Reveal delay={0.25} className="mt-7"><Countdown targetIso={edition.startsAtIso} endIso={edition.endsAtIso} /></Reveal>
+          <div className="mt-8 flex flex-wrap gap-3">
             <ButtonLink href="/register">Reserve Your Seat</ButtonLink>
-            <ButtonLink href="/programme" variant="ghost">View Programme</ButtonLink>
+            <ButtonLink href="/programme" variant="ghost">Explore the Programme</ButtonLink>
           </div>
         </div>
 
         <ImageReveal delay={0.2} className={`relative mx-auto aspect-[4/5] w-full max-w-md ${photo ? "" : "hidden lg:block"}`}>
-          <div aria-hidden className="absolute inset-[8%] rounded-full bg-black/15 ring-1 ring-white/25" />
+          <div aria-hidden className="absolute inset-[5%] rounded-[2rem] border border-gold/40 bg-white/5 shadow-[0_32px_100px_rgba(0,0,0,0.28)] backdrop-blur-sm" />
+          <div aria-hidden className="absolute inset-[9%] rounded-[1.5rem] border border-white/15" />
           {photo && circle ? (
-            <div className="absolute inset-[8%] overflow-hidden rounded-full ring-2 ring-white/40">
-              <Image src={photo} alt={alt} fill priority sizes="(min-width:1024px) 36vw, 80vw" className="object-cover object-top" />
+            <div className="absolute inset-[10%] overflow-hidden rounded-full border border-gold/50 bg-black/10 p-2">
+              <div className="relative h-full w-full overflow-hidden rounded-full">
+                <Image src={photo} alt={alt} fill priority sizes="(min-width:1024px) 36vw, 80vw" className="object-cover object-top" />
+              </div>
             </div>
           ) : photo ? (
-            <Image src={photo} alt={alt} fill priority sizes="(min-width:1024px) 40vw, 90vw" className="object-contain object-bottom" />
+            <div className="absolute inset-[8%]">
+              <Image src={photo} alt={alt} fill priority sizes="(min-width:1024px) 40vw, 90vw" className="object-contain object-bottom" />
+            </div>
           ) : (
-            <div className="absolute inset-0 flex items-end justify-center pb-6 text-center text-xs uppercase tracking-[0.3em] text-white/80">
+            <div className="absolute inset-0 flex items-end justify-center pb-8 text-center text-sm uppercase tracking-[0.24em] text-white/75">
               {edition.speaker}
             </div>
           )}
+          <div aria-hidden className="absolute bottom-[4%] left-[12%] h-1 w-20 rounded-full bg-gold" />
         </ImageReveal>
       </div>
     </section>
