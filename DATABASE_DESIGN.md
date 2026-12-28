@@ -8,7 +8,9 @@ Status: PROPOSAL. All tables get `id uuid pk default gen_random_uuid()`, `create
 
 ## People & registration
 - **participants** — `full_name`, `email_normalized` (unique), `mobile`, `whatsapp`, `organization`, `designation`, `department`, `city`. Edition-independent.
-- **registrations** — `edition_id fk`, `participant_id fk`, `reference` (unique), `category` (enum of 7), `previous_participation bool`, `consent_at`, `status` (submitted, payment_pending, proof_submitted, under_verification, confirmed, rejected, cancelled, waitlisted), `confirmed_at`, `waitlist_position`, snapshot of submitted details (`details_snapshot jsonb`). **Unique `(edition_id, participant_id)`**; partial index on `(edition_id) where status='confirmed'`.
+- **registrations** — `edition_id fk`, `participant_id fk`, ordered unique `reference` (`IRGQA27NNN` for new registrations; older references remain valid), `category` (enum of 7), `previous_participation bool`, `consent_at`, `status` (submitted, payment_pending, proof_submitted, under_verification, confirmed, rejected, cancelled, waitlisted), `confirmed_at`, `waitlist_position`, snapshot of submitted details (`details_snapshot jsonb`). **Unique `(edition_id, participant_id)`**; partial index on `(edition_id) where status='confirmed'`.
+- **referral_codes** — per-edition unique `code`, fixed `offer_amount`, `max_uses`, active flag and creator. Codes are created by admins under payment configuration access.
+- **referral_redemptions** — immutable redemption ledger; **unique `(referral_code_id, participant_id)`** and unique `registration_id`. A registration trigger locks the code, enforces the total use count, and records the offer atomically.
 - **registration_history** — append-only: `registration_id`, `from_status`, `to_status`, `actor_id`, `note`.
 
 ## Payments
@@ -47,4 +49,4 @@ Status: PROPOSAL. All tables get `id uuid pk default gen_random_uuid()`, `create
 - Storage: `private-payment-proofs` and `certificates` admin-read only; `public-media` public read, admin write.
 
 ## Migrations
-Ordered SQL files in `supabase/migrations/` (`0001_core`, `0002_registration`, `0003_payments`, `0004_admin_rbac`, `0005_content_media`, `0006_ops`, `0007_rls`, `0008_functions`), each reviewed before applying. Destructive migrations need explicit approval. Seed data (`seed.sql`) is development-only, clearly fictional, and never run in production.
+Apply numbered SQL files in `supabase/migrations/` in order, including `0017_referrals_and_registration_ids.sql`. Destructive migrations need explicit approval. Seed data (`seed.sql`) is development-only, clearly fictional, and never run in production.

@@ -50,7 +50,7 @@ describe("security headers", () => {
 });
 
 describe("admin area is closed to anonymous visitors", () => {
-  for (const p of ["/admin", "/admin/participants", "/admin/participants/00000000-0000-4000-8000-000000000000", "/admin/payments", "/admin/attendance", "/admin/certificates", "/admin/notifications", "/admin/reports", "/admin/settings/event", "/admin/settings/payments", "/admin/content/blog", "/admin/media/videos", "/admin/admins", "/admin/audit", "/admin/export/registrations", "/admin/export/payments", "/admin/certificates/pdf?all=1", "/admin/security"]) {
+  for (const p of ["/admin", "/admin/participants", "/admin/participants/00000000-0000-4000-8000-000000000000", "/admin/payments", "/admin/attendance", "/admin/certificates", "/admin/notifications", "/admin/reports", "/admin/settings/event", "/admin/settings/payments", "/admin/settings/referrals", "/admin/content/blog", "/admin/media/videos", "/admin/admins", "/admin/audit", "/admin/export/registrations", "/admin/export/payments", "/admin/certificates/pdf?all=1", "/admin/security"]) {
     it(`${p} redirects to the login page`, async () => {
       const r = await get(p); expect(r.status).toBe(307); expect(r.headers.get("location")).toContain("/admin/login");
     });

@@ -11,7 +11,7 @@ import { getAdmin, requirePermission } from "@/lib/auth";
 import { supabasePaymentRepository as payRepo } from "@/modules/payments/repository";
 import { adminRecordRefund, adminRejectPayment, adminStartReview, adminVerifyPayment } from "@/modules/payments/service";
 import { normalizePhone } from "@/modules/registration/schemas";
-import { adminUserSchema, editionSettingsSchema, istToIso, participantEditSchema, paymentSettingsSchema } from "./schemas";
+import { adminUserSchema, editionSettingsSchema, istToIso, participantEditSchema, paymentSettingsSchema, referralCodeSchema } from "./schemas";
 import { proofSignedUrl } from "./queries";
 import { createHash } from "node:crypto";
 import { legalPagesState } from "./readiness";
@@ -144,6 +144,28 @@ export async function savePaymentSettings(fd: FormData) {
     const { error } = await db().from("payment_settings").upsert(row, { onConflict: "edition_id,method_code" });
     if (error) throw new Error(error.message);
     await audit(a.adminId, "payment_settings.updated", "payment_settings", `${editionId}:${method}`, cur, row);
+  });
+}
+
+export async function createReferralCode(fd: FormData) {
+  const editionCode = text(fd, "editionCode");
+  const path = `/admin/settings/referrals?edition=${encodeURIComponent(editionCode)}`;
+  await run(path, "Referral code created.", async () => {
+    const a = await requirePermission("payments.configure");
+    const p = referralCodeSchema.safeParse(Object.fromEntries(fd));
+    if (!p.success) throw new Error("invalid_input");
+    const { data: edition, error: editionError } = await db().from("event_editions")
+      .select("code").eq("id", p.data.edition_id).maybeSingle();
+    if (editionError) throw new Error(editionError.message);
+    if (!edition || edition.code !== editionCode) throw new Error("invalid_input");
+    const row = { ...p.data, created_by: a.adminId };
+    const { data, error } = await db().from("referral_codes").insert(row).select("id").single();
+    if (error?.code === "23505") throw new Error("duplicate_key");
+    if (error) throw new Error(error.message);
+    if (!data) throw new Error("create_failed");
+    await audit(a.adminId, "referral_code.created", "referral_code", data.id, null, {
+      code: p.data.code, edition_id: p.data.edition_id, offer_amount: p.data.offer_amount, max_uses: p.data.max_uses,
+    });
   });
 }
 

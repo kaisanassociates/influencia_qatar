@@ -37,6 +37,8 @@ export const registrationSchema = z.object({
   department: text("Department / industry", 120),
   city: text("City", 80),
   category: z.enum(categoryValues, "Select your category"),
+  referral_code: z.string().optional().transform((v) => clean(v ?? "").toUpperCase())
+    .pipe(z.string().max(32).regex(/^[A-Z0-9-]*$/, "Enter a valid referral code")),
   previous_participation: z.preprocess((v) => v === "yes" || v === "true" || v === true, z.boolean()),
   consent: z.preprocess((v) => v === "on" || v === "true" || v === true, z.boolean().refine((v) => v, "You must accept the privacy policy to register")),
   hp_check_7f3a: optionalText(0).optional(), // honeypot (obscure name so browser autofill never fills it): must stay empty
@@ -45,6 +47,7 @@ export const registrationSchema = z.object({
 export type RegistrationInput = z.output<typeof registrationSchema>;
 
 export const statusLookupSchema = z.object({
-  reference: z.string().transform((v) => clean(v).toUpperCase()).pipe(z.string().regex(/^[A-Z0-9]{2,8}-[A-Z0-9]{6}$/)),
+  reference: z.string().transform((v) => clean(v).toUpperCase())
+    .pipe(z.string().regex(/^(?:[A-Z0-9]{2,8}-[A-Z0-9]{6}|IRGQA27\d{3,})$/)),
   contact: z.string().transform(clean).pipe(z.string().min(5).max(200)),
 });

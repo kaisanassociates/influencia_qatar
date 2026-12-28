@@ -123,6 +123,15 @@ describe("public payment flow", () => {
     const p = repo([{ ...upi, discounts: [{ label: "Early", type: "percent", value: 10 }] }]); await choosePayment(creds, "upi", deps(p));
     expect(p.calls).toEqual(["create:upi:900"]);
   });
+  it("includes the registration's one-time referral offer when calculating payment", async () => {
+    const p = repo([{ ...upi, discounts: [{ label: "Early", type: "percent", value: 10 }] }]);
+    const registration = { ...rec, referralDiscount: { label: "Referral FRIENDS", type: "fixed" as const, value: 200 } };
+    const d: Deps = { ...deps(p), reg: { findForStatus: async () => registration } };
+    const view = await getPaymentView(creds, d);
+    expect(view).toMatchObject({ ok: true, view: { methods: [{ amount: 800, discountLabel: "Referral FRIENDS" }] } });
+    await choosePayment(creds, "upi", d);
+    expect(p.calls).toEqual(["create:upi:800"]);
+  });
   it("refuses disabled/unknown methods and razorpay when not configured", async () => {
     expect(await choosePayment(creds, "bank_transfer", deps(repo()))).toMatchObject({ error: "method_unavailable" });
     expect(await choosePayment(creds, "razorpay", deps(repo()))).toMatchObject({ error: "method_unavailable" });

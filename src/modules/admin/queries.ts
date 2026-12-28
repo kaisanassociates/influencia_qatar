@@ -81,6 +81,19 @@ export async function paymentSettings(editionId: string) {
   if (error) throw error;
   return (data ?? []).sort((a: { payment_methods: { sort_order: number } }, b: { payment_methods: { sort_order: number } }) => a.payment_methods.sort_order - b.payment_methods.sort_order);
 }
+export async function referralCodes(editionId: string) {
+  const d = db();
+  const { data, error } = await d.from("referral_codes")
+    .select("id,code,offer_amount,max_uses,active,created_at").eq("edition_id", editionId)
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return Promise.all((data ?? []).map(async (row: { id: string; code: string; offer_amount: number | string; max_uses: number; active: boolean; created_at: string }) => {
+    const { count, error: countError } = await d.from("referral_redemptions")
+      .select("id", { count: "exact", head: true }).eq("referral_code_id", row.id);
+    if (countError) throw countError;
+    return { ...row, used_count: count ?? 0 };
+  }));
+}
 export async function editionFull(id: string) {
   const { data, error } = await db().from("event_editions").select("*").eq("id", id).maybeSingle();
   if (error) throw error; return data;

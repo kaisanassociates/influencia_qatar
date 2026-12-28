@@ -57,6 +57,14 @@ export const adminUserSchema = z.object({
   password: z.string().min(12, "Use at least 12 characters").max(128),
 });
 
+export const referralCodeSchema = z.object({
+  edition_id: z.string().uuid(),
+  code: z.string().transform((v) => clean(v).toUpperCase())
+    .pipe(z.string().regex(/^[A-Z0-9][A-Z0-9-]{2,31}$/, "Use 3–32 letters, numbers or hyphens")),
+  offer_amount: z.coerce.number().positive().max(10_000_000),
+  max_uses: z.coerce.number().int().min(1).max(1_000_000),
+});
+
 export const participantEditSchema = z.object({
   full_name: txt(120).pipe(z.string().min(2)), mobile: txt(20), whatsapp: txt(20),
   organization: txt(160), designation: txt(120), department: txt(120), city: txt(80),

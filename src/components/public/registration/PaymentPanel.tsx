@@ -77,7 +77,7 @@ export function PaymentPanel({ reference, contact }: { reference: string; contac
     return <Box title="Payment refunded"><p>A refund has been recorded for this registration. Contact the team for details.</p></Box>;
 
   if (!view.methods.length)
-    return <Box title="Payment"><p>Payment options are not open yet. Your registration is saved under reference <strong>{reference}</strong>; the team will be in touch, or return to Registration Status later.</p></Box>;
+    return <Box title="Payment"><p>Payment options are not open yet. Your registration is saved under ID <strong>{reference}</strong>; the team will be in touch, or return to Registration Status later.</p></Box>;
 
   return (
     <Box title="Complete your payment" busy={pending}>
@@ -108,7 +108,7 @@ export function PaymentPanel({ reference, contact }: { reference: string; contac
               {([["Account name", "account_name"], ["Account number", "account_number"], ["IFSC", "ifsc"], ["Bank", "bank_name"], ["Branch", "branch"]] as const).map(([l, k]) => method.config[k] ? <div key={k} className="contents"><dt className="text-charcoal/70">{l}</dt><dd className="select-all font-medium">{method.config[k]}</dd></div> : null)}
             </dl>)}
           {method.code === "razorpay" && <button type="button" disabled={pending} onClick={payRazorpay} className="rounded-full bg-crimson px-8 py-4 text-sm font-semibold uppercase tracking-[0.15em] text-white hover:bg-maroon disabled:opacity-60">Pay securely online</button>}
-          {method.code === "venue" && <p className="text-sm">Quote reference <strong>{reference}</strong> at the venue desk. Your seat stays unconfirmed until the payment is recorded by the team.</p>}
+          {method.code === "venue" && <p className="text-sm">Quote registration ID <strong>{reference}</strong> at the venue desk. Your seat stays unconfirmed until the payment is recorded by the team.</p>}
           {method.code !== "razorpay" && !isOfflineMethod(method.code) && <ProofForm onSubmit={onProof} pending={pending} />}
           <button type="button" className="text-sm underline" onClick={() => setView({ ...view, payment: null })}>Use a different method</button>
         </div>)}

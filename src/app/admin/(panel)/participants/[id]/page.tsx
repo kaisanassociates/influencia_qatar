@@ -28,7 +28,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const canReview = can(a.role, "registrations.review"), canVerify = can(a.role, "payments.verify"), canRefund = can(a.role, "payments.refund");
   return (
     <>
-      <PageTitle actions={<Badge value={reg.status} />}>{p.full_name} <span className="text-lg text-charcoal/60">· {reg.reference}</span></PageTitle>
+      <PageTitle actions={<Badge value={reg.status} />}>{p.full_name} <span className="text-lg text-charcoal/60">· Registration ID {reg.reference}</span></PageTitle>
       <Flash ok={sp.ok} err={sp.err} />
       <div className="grid gap-6 xl:grid-cols-2">
         <Card title="Participant">

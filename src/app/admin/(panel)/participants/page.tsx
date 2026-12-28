@@ -27,7 +27,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         <button className={btn}>Filter</button>
       </form>
       <div className="overflow-x-auto rounded-2xl border border-charcoal/10 bg-white">
-        <table className="w-full text-sm"><thead className="border-b border-charcoal/10"><tr><Th>Reference</Th><Th>Name</Th><Th>Contact</Th><Th>Category</Th><Th>Registration</Th><Th>Payment</Th></tr></thead>
+        <table className="w-full text-sm"><thead className="border-b border-charcoal/10"><tr><Th>Registration ID</Th><Th>Name</Th><Th>Contact</Th><Th>Category</Th><Th>Registration</Th><Th>Payment</Th></tr></thead>
           <tbody className="divide-y divide-charcoal/5">
             {rows.map((r) => (<tr key={r.id} className="hover:bg-warm">
               <Td><Link className="font-medium text-crimson underline" href={`/admin/participants/${r.id}`}>{r.reference}</Link></Td>

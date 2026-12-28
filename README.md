@@ -15,13 +15,14 @@ npm run dev
 
 ## Database
 SQL migrations live in `supabase/migrations` (apply in order, via Supabase CLI `supabase db push` or the SQL editor on a **non-production** project first).
-`supabase/tests/db_smoke.sql` verifies registration, capacity, duplicate prevention and RLS on a scratch database.
+`supabase/tests/db_smoke.sql` verifies registration IDs, referral use limits, capacity, duplicate prevention and RLS on a scratch database.
 
 ## Rules
 No secrets in Git. Production deploys and destructive DB changes need explicit human approval.
 
 ## Payments
-Methods and fees are configured per edition in `payment_settings` (admin UI arrives in Phase 5); until then insert/update rows by SQL.
+Methods and fees are configured per edition under **Admin → Payment settings**. Super admins can create fixed-amount referral offers under **Admin → Referral codes**; each code has a maximum use count and can be redeemed once per participant.
+New registrations receive ordered IDs in the `IRGQA27NNN` format; older references remain valid for status lookup.
 UPI/bank/venue need no gateway. Razorpay appears only when `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` are set (use **test** keys in development).
 Razorpay webhook URL: `<NEXT_PUBLIC_SITE_URL>/api/webhooks/razorpay` (events: `payment.captured`, `order.paid`).
 `supabase/tests/payments_smoke.sql` exercises the payment state machine on a scratch database.
