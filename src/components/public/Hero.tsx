@@ -34,7 +34,7 @@ export async function Hero() {
   const circle = !!uploaded && b.speaker_style === "circle";
   const alt = b.speaker_alt || edition.speaker;
   return (
-    <section className="relative overflow-hidden bg-white/85 text-charcoal">
+    <section className="uae-flag-hero relative overflow-hidden text-charcoal">
       <div aria-hidden className="pointer-events-none absolute -right-40 top-20 h-[32rem] w-[32rem] rounded-full bg-warm blur-3xl" />
       <svg aria-hidden="true" viewBox="0 0 720 240" className="pointer-events-none absolute bottom-16 right-0 z-0 hidden h-56 w-[42rem] text-[#c6a15b] opacity-20 lg:block">
         <g fill="none" stroke="currentColor" strokeWidth="2">
