@@ -4,6 +4,7 @@ import { DEFAULT_SECTIONS, type SectionRow } from "./sections";
 import { contacts as fallbackContacts } from "@/modules/events/site-content";
 import { parseStoredContacts, type Contact } from "@/modules/events/contacts";
 import { parseProgramme, type Session } from "@/modules/events/programme";
+import { parseRegistrationFormConfig, type RegistrationFormConfig } from "@/modules/registration/form-config";
 
 /** Everything public is read with the anonymous client, so RLS (published-only) is the guard, and cached under one tag. */
 export const CONTENT_TAG = "content";
@@ -83,6 +84,12 @@ export async function getRegistrationLegalReady(): Promise<boolean> {
   if (error) return false;
   const ready = new Set((data ?? []).filter((page) => page.body.trim().length > 200).map((page) => page.slug));
   return ready.has("privacy") && ready.has("terms");
+}
+
+export async function getRegistrationFormConfig(): Promise<RegistrationFormConfig> {
+  "use cache"; cacheTag(CONTENT_TAG); cacheLife("minutes");
+  const { data } = await createPublicClient().from("site_settings").select("value").eq("key", "registration_form").eq("is_public", true).maybeSingle();
+  return parseRegistrationFormConfig(data?.value);
 }
 
 export async function getSocialLinks(): Promise<{ platform: string; url: string }[]> {
