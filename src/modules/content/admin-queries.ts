@@ -21,3 +21,9 @@ export const adminRegistrationForm = async () => {
   if (error) throw new Error(error.message);
   return parseRegistrationFormConfig(data?.value);
 };
+
+export async function adminRegistrationCategories(editionId: string): Promise<string[]> {
+  const { data, error } = await db().from("registrations").select("category").eq("edition_id", editionId).not("category", "is", null).limit(10000);
+  if (error) throw new Error(error.message);
+  return [...new Set((data ?? []).map((row) => row.category).filter((category): category is string => typeof category === "string"))];
+}

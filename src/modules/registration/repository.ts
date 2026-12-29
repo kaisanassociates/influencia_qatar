@@ -42,7 +42,7 @@ export const supabaseRegistrationRepository: RegistrationRepository = {
     const { data: redemption, error: redemptionError } = await db.from("referral_redemptions")
       .select("discount_amount,referral_codes(code)").eq("registration_id", data.id).maybeSingle();
     if (redemptionError) throw redemptionError;
-    const p = data.participants as unknown as { full_name: string; email: string; mobile: string; whatsapp: string | null };
+    const p = data.participants as unknown as { full_name: string; email: string | null; mobile: string | null; whatsapp: string | null };
     const e = data.event_editions as unknown as { title: string; whatsapp_group_url: string | null };
     const pays = ((data.payments ?? []) as { status: string; created_at: string }[]).sort((a, b) => b.created_at.localeCompare(a.created_at));
     const referral = redemption as unknown as { discount_amount: number | string; referral_codes: { code: string } | null } | null;

@@ -13,7 +13,7 @@ import { articleSchema, brandingSchema, editionCreateSchema, galleryItemSchema, 
 import { istToIso } from "@/modules/admin/schemas";
 import { buildContact, MAX_CONTACTS } from "@/modules/events/contacts";
 import { buildSession, MAX_SESSIONS } from "@/modules/events/programme";
-import { DEFAULT_REGISTRATION_FORM, registrationFormConfigSchema } from "@/modules/registration/form-config";
+import { registrationFormConfigSchema } from "@/modules/registration/form-config";
 
 const db = () => createAdminClient();
 const fail = (m = "invalid_input"): never => { throw new Error(m); };
@@ -322,24 +322,11 @@ export async function saveProgramme(fd: FormData) {
 export async function saveRegistrationForm(fd: FormData) {
   await run("/admin/content/registration-form", "Registration form saved.", async () => {
     const a = await requirePermission("content.manage");
-    const fields = DEFAULT_REGISTRATION_FORM.fields
-      .filter((field) => field.key !== "referral_code")
-      .map((field) => ({
-        key: field.key,
-        label: text(fd, `label_${field.key}`).trim(),
-        hint: text(fd, `hint_${field.key}`).trim(),
-        order: Number(text(fd, `order_${field.key}`)),
-      }));
-    const positions = fields.map((field) => field.order);
-    if (positions.some((position) => !Number.isInteger(position) || position < 1 || position > fields.length)
-      || new Set(positions).size !== fields.length) fail();
-
-    const referral = DEFAULT_REGISTRATION_FORM.fields.find((field) => field.key === "referral_code")!;
-    const orderedFields = [
-      ...fields.sort((left, right) => left.order - right.order).map(({ key, label, hint }) => ({ key, label, hint })),
-      { ...referral, label: text(fd, "label_referral_code").trim(), hint: text(fd, "hint_referral_code").trim() },
-    ];
-    const parsed = registrationFormConfigSchema.safeParse({ fields: orderedFields });
+    const rawConfig = text(fd, "config");
+    if (!rawConfig || rawConfig.length > 200_000) fail();
+    let value: unknown;
+    try { value = JSON.parse(rawConfig); } catch { fail(); }
+    const parsed = registrationFormConfigSchema.safeParse(value);
     if (!parsed.success) fail();
 
     const { data: before, error: readError } = await db().from("site_settings").select("value").eq("key", "registration_form").maybeSingle();

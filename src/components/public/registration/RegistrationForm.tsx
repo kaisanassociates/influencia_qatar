@@ -2,9 +2,8 @@
 import Link from "next/link";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { submitRegistration, type RegisterState } from "@/modules/registration/actions";
-import { CATEGORIES } from "@/modules/registration/categories";
-import type { RegistrationFormConfig } from "@/modules/registration/form-config";
 import { waLink } from "@/modules/events/site-content";
+import type { RegistrationFormConfig, RegistrationFormField } from "@/modules/registration/form-config";
 import { Field, inputCls } from "./Field";
 import { PaymentPanel } from "./PaymentPanel";
 
@@ -13,7 +12,7 @@ const MESSAGES: Record<string, string> = {
   registration_closed: "Registration is currently closed.",
   deadline_passed: "The registration deadline has passed.",
   legal_pages_required: "Registration is unavailable until the Privacy Policy and Terms are published.",
-  duplicate_registration: "This email is already registered for this edition. Use Registration Status to check it.",
+  duplicate_registration: "This email or mobile number is already registered for this edition. Use Registration Status to check it.",
   invalid_referral_code: "That referral code is not valid for this edition.",
   referral_code_exhausted: "That referral code has reached its use limit.",
   referral_already_used: "This participant has already used that referral code.",
@@ -31,15 +30,83 @@ export function RegistrationForm({ editionTitle, editionLabel, officeWa, formCon
   formConfig: RegistrationFormConfig;
 }) {
   const [state, action, pending] = useActionState<RegisterState, FormData>(submitRegistration, null);
-  const [email, setEmail] = useState("");
+  const [contact, setContact] = useState("");
   const alertRef = useRef<HTMLParagraphElement>(null);
+  const referralField = formConfig.fields.find((field) => field.key === "referral_code");
   const regularFields = formConfig.fields.filter((field) => field.key !== "referral_code");
-  const referralField = formConfig.fields.find((field) => field.key === "referral_code")!;
 
-  // After a failed submit, move focus to the first invalid field (or the error banner) so keyboard and screen-reader users land on the problem.
   useEffect(() => {
     if (state && !state.ok) (document.querySelector<HTMLElement>('[aria-invalid="true"]') ?? alertRef.current)?.focus();
   }, [state]);
+
+  const fe = state && !state.ok ? state.fieldErrors ?? {} : {};
+  const errors = (key: string) => fe[key];
+  const sel = (key: string) => ({
+    id: key,
+    name: key,
+    className: inputCls,
+    "aria-invalid": errors(key) ? true : undefined,
+    "aria-describedby": errors(key) ? `${key}-err` : undefined,
+  });
+
+  const renderField = (item: RegistrationFormField) => {
+    const error = errors(item.key);
+    const hint = item.hint || undefined;
+    switch (item.kind) {
+      case "email":
+        return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}><input {...sel(item.key)} type="email" autoComplete="email" required={item.required} /></Field>;
+      case "phone":
+        return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}><input {...sel(item.key)} type="tel" inputMode="tel" autoComplete={item.key === "mobile" ? "tel" : "off"} required={item.required} /></Field>;
+      case "short_answer":
+        return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}>
+          <input {...sel(item.key)} autoComplete={item.key === "full_name" ? "name" : item.key === "organization" ? "organization" : item.key === "designation" ? "organization-title" : item.key === "city" ? "address-level2" : "off"}
+            autoCapitalize={item.key === "referral_code" ? "characters" : undefined} maxLength={item.key === "full_name" ? 120 : item.key === "referral_code" ? 32 : 500} required={item.required} />
+        </Field>;
+      case "long_answer":
+        return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}><textarea {...sel(item.key)} rows={5} maxLength={5000} required={item.required} /></Field>;
+      case "date":
+        return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}><input {...sel(item.key)} type="date" required={item.required} /></Field>;
+      case "number":
+        return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}><input {...sel(item.key)} type="number" inputMode="decimal" step="any" required={item.required} /></Field>;
+      case "dropdown":
+        return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}>
+          <select {...sel(item.key)} defaultValue="" required={item.required}>
+            <option value="" disabled>Select…</option>
+            {(item.options ?? []).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        </Field>;
+      case "yes_no":
+        return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}>
+          <select {...sel(item.key)} defaultValue="no" required={item.required}><option value="no">No</option><option value="yes">Yes</option></select>
+        </Field>;
+      case "multiple_choice":
+      case "checkboxes":
+        return (
+          <fieldset key={item.key} aria-describedby={error ? `${item.key}-err` : undefined} aria-required={item.required} className="min-w-0">
+            <legend className="mb-1.5 text-sm font-medium text-charcoal">{item.label}{item.required ? <span aria-hidden> *</span> : null}</legend>
+            {hint && <p className="mb-2 text-xs text-charcoal/70">{hint}</p>}
+            <div className="space-y-2 rounded-xl border border-charcoal/20 bg-white p-4">
+              {(item.options ?? []).map((option, index) => (
+                <label key={option.value} className="flex items-start gap-2 text-sm">
+                  <input
+                    id={`${item.key}-${option.value}`}
+                    name={item.key}
+                    type={item.kind === "multiple_choice" ? "radio" : "checkbox"}
+                    value={option.value}
+                    required={item.kind === "multiple_choice" && item.required && index === 0}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? `${item.key}-err` : undefined}
+                    className="mt-1 h-4 w-4 accent-crimson"
+                  />
+                  <span>{option.label}</span>
+                </label>
+              ))}
+            </div>
+            {error?.length ? <p id={`${item.key}-err`} role="alert" className="mt-1 text-sm text-crimson">{error[0]}</p> : null}
+          </fieldset>
+        );
+    }
+  };
 
   if (state?.ok) {
     return (
@@ -52,76 +119,37 @@ export function RegistrationForm({ editionTitle, editionLabel, officeWa, formCon
           <Link href="/registration-status" className="text-crimson underline underline-offset-4">Check status</Link>
           {officeWa && <a href={waLink(officeWa, `Hello, I registered for ${editionTitle} ${editionLabel}. My registration ID is ${state.reference}.`)} target="_blank" rel="noopener noreferrer" className="text-crimson underline underline-offset-4">Message the office on WhatsApp</a>}
         </div>
-        <PaymentPanel reference={state.reference} contact={email} />
+        <PaymentPanel reference={state.reference} contact={contact} />
       </div>
     );
   }
-
-  const fe = state && !state.ok ? state.fieldErrors ?? {} : {};
-  const e = (k: string) => fe[k];
-  const sel = (k: string) => ({ id: k, name: k, className: inputCls, "aria-invalid": e(k) ? true : undefined, "aria-describedby": e(k) ? `${k}-err` : undefined });
 
   return (
     <form noValidate onSubmit={(ev) => {
       // Dispatch manually: a form `action` prop makes React reset every field after submit, wiping the user's input on validation errors.
       ev.preventDefault();
       const fd = new FormData(ev.currentTarget);
-      setEmail(String(fd.get("email") ?? "").trim().toLowerCase());
+      const email = String(fd.get("email") ?? "").trim().toLowerCase();
+      const mobile = String(fd.get("mobile") ?? "").trim();
+      setContact(email || mobile);
       startTransition(() => action(fd));
     }} className="space-y-6" aria-busy={pending}>
       {state && !state.ok && <p ref={alertRef} tabIndex={-1} role="alert" className="rounded-xl bg-crimson/10 p-4 text-crimson">{MESSAGES[state.code]}{state.code === "rate_limited" && officeWa && <> <a href={waLink(officeWa, "Hello, I am having trouble registering on the website.")} target="_blank" rel="noopener noreferrer" className="font-semibold underline">Open WhatsApp</a></>}</p>}
       <div className="grid gap-6 sm:grid-cols-2">
-        {regularFields.map((field) => {
-          const name = field.key;
-          const hint = field.hint || undefined;
-          switch (field.key) {
-            case "full_name":
-              return <Field key={name} label={field.label} name={name} errors={e(name)} hint={hint}><input {...sel(name)} autoComplete="name" required /></Field>;
-            case "email":
-              return <Field key={name} label={field.label} name={name} errors={e(name)} hint={hint}><input {...sel(name)} type="email" autoComplete="email" required /></Field>;
-            case "mobile":
-              return <Field key={name} label={field.label} name={name} errors={e(name)} hint={hint}><input {...sel(name)} type="tel" inputMode="tel" autoComplete="tel" required /></Field>;
-            case "whatsapp":
-              return <Field key={name} label={field.label} name={name} errors={e(name)} hint={hint}><input {...sel(name)} type="tel" inputMode="tel" /></Field>;
-            case "organization":
-              return <Field key={name} label={field.label} name={name} errors={e(name)} hint={hint}><input {...sel(name)} autoComplete="organization" required /></Field>;
-            case "designation":
-              return <Field key={name} label={field.label} name={name} errors={e(name)} hint={hint}><input {...sel(name)} autoComplete="organization-title" required /></Field>;
-            case "department":
-              return <Field key={name} label={field.label} name={name} errors={e(name)} hint={hint}><input {...sel(name)} required /></Field>;
-            case "city":
-              return <Field key={name} label={field.label} name={name} errors={e(name)} hint={hint}><input {...sel(name)} autoComplete="address-level2" required /></Field>;
-            case "category":
-              return <Field key={name} label={field.label} name={name} errors={e(name)} hint={hint}>
-                <select {...sel(name)} defaultValue="" required>
-                  <option value="" disabled>Select…</option>
-                  {CATEGORIES.map((category) => <option key={category.value} value={category.value}>{category.label}</option>)}
-                </select>
-              </Field>;
-            case "previous_participation":
-              return <Field key={name} label={field.label} name={name} errors={e(name)} hint={hint}>
-                <select {...sel(name)} defaultValue="no"><option value="no">No</option><option value="yes">Yes</option></select>
-              </Field>;
-            case "referral_code":
-              return null;
-          }
-        })}
+        {regularFields.map(renderField)}
       </div>
 
-      {/* Honeypot: hidden from people and assistive tech; obscure name so browser autofill leaves it alone */}
       <div aria-hidden className="absolute -left-[9999px]"><label>Leave this field empty<input name="hp_check_7f3a" tabIndex={-1} autoComplete="off" data-lpignore="true" data-1p-ignore="true" /></label></div>
 
       <div>
         <label className="flex items-start gap-3 text-sm">
-          <input type="checkbox" name="consent" id="consent" className="mt-1 h-5 w-5 accent-crimson" required aria-invalid={e("consent") ? true : undefined} aria-describedby={e("consent") ? "consent-err" : undefined} />
+          <input type="checkbox" name="consent" id="consent" className="mt-1 h-5 w-5 accent-crimson" required aria-invalid={errors("consent") ? true : undefined} aria-describedby={errors("consent") ? "consent-err" : undefined} />
           <span>I agree to the <Link href="/privacy" className="underline">Privacy Policy</Link> and <Link href="/terms" className="underline">Terms</Link>, and consent to being contacted about this event.</span>
         </label>
-        {e("consent") && <p id="consent-err" role="alert" className="mt-1 text-sm text-crimson">{e("consent")![0]}</p>}
+        {errors("consent") && <p id="consent-err" role="alert" className="mt-1 text-sm text-crimson">{errors("consent")![0]}</p>}
       </div>
 
-      <Field label={referralField.label} name="referral_code" errors={e("referral_code")} hint={referralField.hint || undefined}>
-        <input {...sel("referral_code")} autoCapitalize="characters" autoComplete="off" />
-      </Field>
+      {referralField && renderField(referralField)}
 
       <button type="submit" disabled={pending} className="rounded-full bg-crimson px-8 py-4 text-sm font-semibold uppercase tracking-[0.15em] text-white transition hover:bg-maroon disabled:opacity-60">
         {pending ? "Submitting…" : "Submit registration"}

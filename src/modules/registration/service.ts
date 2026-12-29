@@ -1,5 +1,6 @@
-import { normalizePhone, registrationSchema, statusLookupSchema, type RegistrationInput } from "./schemas";
+import { normalizePhone, parseRegistrationSubmission, statusLookupSchema } from "./schemas";
 import { registrationBlockReason } from "./gate";
+import { DEFAULT_REGISTRATION_FORM, type RegistrationFormConfig } from "./form-config";
 
 export type RegistrationErrorCode =
   | "validation" | "event_ended" | "registration_closed" | "deadline_passed" | "legal_pages_required" | "duplicate_registration"
@@ -22,7 +23,7 @@ export interface RegistrationRepository {
 }
 
 export interface StatusRecord {
-  registrationId: string; editionId: string; reference: string; status: string; fullName: string; email: string; mobile: string; whatsapp: string | null;
+  registrationId: string; editionId: string; reference: string; status: string; fullName: string; email: string | null; mobile: string | null; whatsapp: string | null;
   editionTitle: string; whatsappGroupUrl: string | null; paymentStatus: string | null;
   referralDiscount?: { label: string; type: "fixed"; value: number } | null;
 }
@@ -34,10 +35,10 @@ const KNOWN = new Set([
 
 export async function registerParticipant(
   editionCode: string, raw: Record<string, unknown>, repo: RegistrationRepository, now = new Date(),
+  formConfig: RegistrationFormConfig = DEFAULT_REGISTRATION_FORM,
 ): Promise<RegisterResult> {
-  const parsed = registrationSchema.safeParse(raw);
-  if (!parsed.success) return { ok: false, code: "validation", fieldErrors: parsed.error.flatten().fieldErrors as Record<string, string[]> };
-  const input: RegistrationInput = parsed.data;
+  const parsed = parseRegistrationSubmission(raw, formConfig);
+  if (!parsed.success) return { ok: false, code: "validation", fieldErrors: parsed.fieldErrors };
 
   const a = await repo.getAvailability(editionCode);
   if (!a) return { ok: false, code: "edition_not_found" };
@@ -45,9 +46,7 @@ export async function registerParticipant(
   if (blocked) return { ok: false, code: blocked };
   if (a.confirmed >= a.capacity && !a.waitlistEnabled) return { ok: false, code: "capacity_full" };
 
-  const { hp_check_7f3a: _hp, consent: _c, ...rest } = input;
-  void _hp; void _c;
-  const data = { ...rest, whatsapp: rest.whatsapp || null };
+  const data = { ...parsed.data };
   try {
     const r = await repo.register(editionCode, data);
     return { ok: true, reference: r.reference };
@@ -71,7 +70,7 @@ export async function authenticateRegistrant(raw: Record<string, unknown>, repo:
   if (!rec) return null;
   const c = parsed.data.contact;
   const phone = normalizePhone(c);
-  const match = c.toLowerCase() === rec.email.toLowerCase() ||
+  const match = (rec.email !== null && c.toLowerCase() === rec.email.toLowerCase()) ||
     (phone !== null && (phone === rec.mobile || phone === rec.whatsapp));
   return match ? rec : null;
 }

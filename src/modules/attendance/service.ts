@@ -33,12 +33,12 @@ export async function searchConfirmed(editionId: string, q: string) {
   const t = q.replace(/[%,()*\\]/g, " ").trim();
   if (t) query = query.or(`full_name.ilike.%${t}%,email.ilike.%${t}%,mobile.ilike.%${t}%`, { referencedTable: "participants" });
   const { data, error } = await query; if (error) throw error;
-  return (data ?? []) as unknown as { id: string; reference: string; participants: { full_name: string; email: string; mobile: string; organization: string | null }; attendance: { checked_in_at: string; method: string } | { checked_in_at: string; method: string }[] | null }[];
+  return (data ?? []) as unknown as { id: string; reference: string; participants: { full_name: string; email: string | null; mobile: string | null; organization: string | null }; attendance: { checked_in_at: string; method: string } | { checked_in_at: string; method: string }[] | null }[];
 }
 
 export async function attendanceReport(editionId: string) {
-  const { data, error } = await db().from("registrations").select("reference,category,participants(full_name,email,mobile,organization),attendance(checked_in_at,method)").eq("edition_id", editionId).eq("status", "confirmed").order("reference").limit(10000);
+  const { data, error } = await db().from("registrations").select("reference,category,details_snapshot,participants(full_name,email,mobile,organization),attendance(checked_in_at,method)").eq("edition_id", editionId).eq("status", "confirmed").order("reference").limit(10000);
   if (error) throw error;
-  return (data ?? []) as unknown as { reference: string; category: string; participants: { full_name: string; email: string; mobile: string; organization: string | null }; attendance: { checked_in_at: string; method: string }[] | { checked_in_at: string; method: string } | null }[];
+  return (data ?? []) as unknown as { reference: string; category: string | null; details_snapshot: Record<string, unknown>; participants: { full_name: string; email: string | null; mobile: string | null; organization: string | null }; attendance: { checked_in_at: string; method: string }[] | { checked_in_at: string; method: string } | null }[];
 }
 export const attendedOf = (a: unknown) => (Array.isArray(a) ? a[0] : a) as { checked_in_at: string; method: string } | null | undefined;

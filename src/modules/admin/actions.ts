@@ -69,10 +69,12 @@ export async function updateParticipant(fd: FormData) {
   await run(path, "Participant updated.", async () => {
     const a = await requirePermission("participants.write");
     const p = participantEditSchema.safeParse(Object.fromEntries(fd));
-    const mobile = p.success ? normalizePhone(p.data.mobile) : null;
+    const mobile = p.success && p.data.mobile ? normalizePhone(p.data.mobile) : null;
     const wa = p.success && p.data.whatsapp ? normalizePhone(p.data.whatsapp) : null;
-    if (!p.success || !mobile || (p.data.whatsapp && !wa)) throw new Error("invalid_input");
-    const { data: before } = await db().from("participants").select("*").eq("id", pid).maybeSingle();
+    if (!p.success || (p.data.mobile && !mobile) || (p.data.whatsapp && !wa)) throw new Error("invalid_input");
+    const { data: before, error: readError } = await db().from("participants").select("*").eq("id", pid).maybeSingle();
+    if (readError) throw new Error(readError.message);
+    if (!before || (!before.email && !mobile)) throw new Error("invalid_input");
     const patch = { ...p.data, mobile, whatsapp: wa };
     const { error } = await db().from("participants").update(patch).eq("id", pid);
     if (error) throw new Error(error.message);
