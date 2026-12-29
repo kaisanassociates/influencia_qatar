@@ -1,16 +1,29 @@
 import Link from "next/link";
 import { requirePageAccess } from "@/lib/auth";
+import { can } from "@/lib/rbac";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { latestPayment, listRegistrations, PAGE_SIZE, resolveEdition } from "@/modules/admin/queries";
 import { adminRegistrationCategories, adminRegistrationForm } from "@/modules/content/admin-queries";
 import { Badge, btn, btnGhost, EditionSwitcher, field, PageTitle, Td, Th, type SP } from "@/components/admin/ui";
+import { retryPurgedProofCleanup } from "@/modules/admin/actions";
 
 const STATUSES = ["submitted", "payment_pending", "proof_submitted", "under_verification", "confirmed", "rejected", "cancelled", "waitlisted"];
 
 export default async function Page({ searchParams }: { searchParams: SP }) {
-  await requirePageAccess("participants.read");
+  const a = await requirePageAccess("participants.read");
   const sp = await searchParams;
   const { edition, all } = await resolveEdition(sp.edition);
-  if (!edition) return <p>No edition.</p>;
+  const cleanup = can(a.role, "participants.delete")
+    ? await createAdminClient().from("participant_purge_storage_cleanup").select("id", { count: "exact", head: true })
+    : { count: 0, error: null };
+  if (cleanup.error) throw cleanup.error;
+  if (!edition) return <>
+    {can(a.role, "participants.delete") && (cleanup.count ?? 0) > 0 && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+      <span>{cleanup.count} payment-proof file{cleanup.count === 1 ? "" : "s"} from deleted participants still need storage cleanup.</span>
+      <form action={retryPurgedProofCleanup}><button className={btn}>Retry file cleanup</button></form>
+    </div>}
+    <p>No edition.</p>
+  </>;
   const page = Math.max(1, Number(sp.page) || 1);
   const [{ rows, total }, formConfig, existingCategories] = await Promise.all([
     listRegistrations(edition.id, { q: sp.q, status: sp.status, category: sp.category, page }),
@@ -36,6 +49,10 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   return (
     <>
       <PageTitle actions={<a className={btnGhost} href={`/admin/export/registrations${qs({ page: undefined })}`}>Export CSV</a>}>Participants</PageTitle>
+      {can(a.role, "participants.delete") && (cleanup.count ?? 0) > 0 && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+        <span>{cleanup.count} payment-proof file{cleanup.count === 1 ? "" : "s"} from deleted participants still need storage cleanup.</span>
+        <form action={retryPurgedProofCleanup}><button className={btn}>Retry file cleanup</button></form>
+      </div>}
       <EditionSwitcher all={all} current={edition} base="/admin/participants" />
       <form className="mb-5 grid gap-3 sm:grid-cols-[1fr_11rem_13rem_auto]">
         <input type="hidden" name="edition" value={edition.code} />

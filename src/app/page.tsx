@@ -18,7 +18,7 @@ export default async function Home() {
     { type: "contact", href: "#contact", label: "Contact" },
   ].filter(({ type }) => sections.some((section) => section.type === type)).map(({ href, label }) => ({ href, label }));
   return (
-    <div className={`${styles.home} wave-page-background`}>
+    <div className={`${styles.home} dubai-flag-background`}>
       <CinematicIntro editionLabel={edition.editionLabel} />
       <JsonLd data={{
         "@context": "https://schema.org", "@type": "Event", name: `${edition.title} – ${edition.editionLabel}`, description: edition.tagline,

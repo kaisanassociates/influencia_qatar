@@ -34,7 +34,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       <EditionSwitcher all={all} current={edition} base="/admin/settings/referrals" />
       {schemaMissing ? (
         <Card title="Referral codes are not set up">
-          <p className="text-sm text-charcoal/70">The referral-code schema is unavailable. Confirm that Supabase migrations <code>0017_referrals_and_registration_ids.sql</code> and <code>0021_referral_code_remark.sql</code> have been applied and the API schema cache is refreshed.</p>
+          <p className="text-sm text-charcoal/70">The referral-code schema is unavailable. Confirm that Supabase migrations <code>0017_referrals_and_registration_ids.sql</code>, <code>0021_referral_code_remark.sql</code>, and <code>0023_participant_notifications.sql</code> have been applied and the API schema cache is refreshed.</p>
         </Card>
       ) : <>
       <p className="mb-5 text-sm text-charcoal/70">

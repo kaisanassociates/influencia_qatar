@@ -1,6 +1,17 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { DEFAULTS, renderTemplate, textToHtml, type TemplateKey, type Vars } from "./templates";
+import {
+  AUTO_SEND_TRIGGERS,
+  DEFAULTS,
+  isCustomNotificationKey,
+  renderTemplate,
+  TEMPLATE_KEYS,
+  TEMPLATE_LABELS,
+  textToHtml,
+  type AutoSendTrigger,
+  type TemplateKey,
+  type Vars,
+} from "./templates";
 import { sendEmail } from "./email";
 import { waLink } from "@/modules/events/site-content";
 
@@ -28,15 +39,59 @@ async function context(registrationId: string, extra: Vars): Promise<Ctx | null>
   };
 }
 
-async function template(key: TemplateKey) {
-  const { data } = await db().from("notification_templates").select("subject,body").eq("key", key).maybeSingle();
-  return data ? { subject: data.subject ?? DEFAULTS[key].subject, body: data.body } : DEFAULTS[key];
+export interface NotificationTemplateRecord {
+  key: string;
+  label: string;
+  subject: string;
+  body: string;
+  auto_triggers: AutoSendTrigger[];
+  isBuiltIn: boolean;
+  customized: boolean;
+}
+
+export async function getNotificationTemplates(): Promise<NotificationTemplateRecord[]> {
+  const { data, error } = await db().from("notification_templates").select("key,label,subject,body,auto_triggers");
+  if (error) throw new Error(`notification_templates_unavailable: ${error.message}`);
+  const saved = new Map((data ?? []).map((row) => [row.key, row]));
+  const builtIns = TEMPLATE_KEYS.map((key) => {
+    const row = saved.get(key);
+    return {
+      key,
+      label: TEMPLATE_LABELS[key],
+      subject: row?.subject ?? DEFAULTS[key].subject,
+      body: row?.body ?? DEFAULTS[key].body,
+      auto_triggers: [] as AutoSendTrigger[],
+      isBuiltIn: true,
+      customized: !!row,
+    };
+  });
+  const custom = (data ?? []).filter((row) => isCustomNotificationKey(row.key)).map((row) => ({
+    key: row.key,
+    label: row.label ?? "Custom notification",
+    subject: row.subject ?? "",
+    body: row.body,
+    auto_triggers: ((row.auto_triggers ?? []) as string[]).filter((trigger: string): trigger is AutoSendTrigger =>
+      (AUTO_SEND_TRIGGERS as readonly string[]).includes(trigger)),
+    isBuiltIn: false,
+    customized: true,
+  }));
+  return [...builtIns, ...custom];
+}
+
+async function template(key: string) {
+  const defaultTemplate = (TEMPLATE_KEYS as readonly string[]).includes(key)
+    ? DEFAULTS[key as TemplateKey]
+    : null;
+  const { data, error } = await db().from("notification_templates").select("subject,body").eq("key", key).maybeSingle();
+  if (error) throw new Error(`notification_template_unavailable: ${error.message}`);
+  if (!data && !defaultTemplate) throw new Error("notification_template_not_found");
+  return data ? { subject: data.subject ?? defaultTemplate?.subject ?? "", body: data.body } : defaultTemplate!;
 }
 
 export interface NotifyResult { ok: boolean; error?: string }
 
 /** Sends one email and records it. Never throws: a failed notification must not break registration, payment or approval. */
-export async function notify(key: TemplateKey, registrationId: string, extra: Vars = {}): Promise<NotifyResult> {
+export async function notify(key: string, registrationId: string, extra: Vars = {}): Promise<NotifyResult> {
   try {
     const ctx = await context(registrationId, extra); if (!ctx) return { ok: false, error: "not_found" };
     if (!ctx.email) return { ok: false, error: "no_email" };
@@ -48,7 +103,7 @@ export async function notify(key: TemplateKey, registrationId: string, extra: Va
 }
 
 /** wa.me click-to-chat link carrying the rendered message (no WhatsApp API involved). */
-export async function whatsappLink(key: TemplateKey, registrationId: string, extra: Vars = {}): Promise<string | null> {
+export async function whatsappLink(key: string, registrationId: string, extra: Vars = {}): Promise<string | null> {
   const ctx = await context(registrationId, extra); if (!ctx) return null;
   const phone = ctx.whatsapp || ctx.mobile; if (!phone) return null;
   const number = phone.replace(/\D/g, ""); if (number.length < 10) return null;
@@ -56,6 +111,45 @@ export async function whatsappLink(key: TemplateKey, registrationId: string, ext
   return waLink(number, r.text);
 }
 
-export async function logWhatsAppOpened(registrationId: string, key: TemplateKey) {
+export async function logWhatsAppOpened(registrationId: string, key: string) {
   await db().from("notifications").insert({ registration_id: registrationId, channel: "whatsapp_link", template_key: key, status: "sent", sent_at: new Date().toISOString() });
+}
+
+/** Sends enabled custom templates after the corresponding registration workflow event. */
+export async function notifyAutoSend(trigger: AutoSendTrigger, registrationId: string): Promise<void> {
+  if (!(AUTO_SEND_TRIGGERS as readonly string[]).includes(trigger)) {
+    throw new Error("invalid_notification_trigger");
+  }
+  try {
+    const { data, error } = await db().from("notification_templates").select("key")
+      .contains("auto_triggers", [trigger]);
+    if (error) {
+      console.error("Automatic notification lookup failed", { trigger, error: error.message });
+      return;
+    }
+    for (const row of data ?? []) {
+      if (!isCustomNotificationKey(row.key)) continue;
+      const { error: claimError } = await db().from("notification_auto_dispatches").insert({
+        registration_id: registrationId,
+        template_key: row.key,
+        trigger,
+      });
+      if (claimError?.code === "23505") continue;
+      if (claimError) {
+        console.error("Automatic notification claim failed", { trigger, key: row.key, error: claimError.message });
+        continue;
+      }
+      const result = await notify(row.key, registrationId);
+      const { error: updateError } = await db().from("notification_auto_dispatches")
+        .update({ status: result.ok ? "sent" : "failed", completed_at: new Date().toISOString() })
+        .eq("registration_id", registrationId).eq("template_key", row.key).eq("trigger", trigger);
+      if (!result.ok) console.error("Automatic notification failed", { trigger, key: row.key, error: result.error });
+      if (updateError) console.error("Automatic notification status update failed", { trigger, key: row.key, error: updateError.message });
+    }
+  } catch (error) {
+    console.error("Automatic notification dispatch failed", {
+      trigger,
+      error: error instanceof Error ? error.message : "unexpected",
+    });
+  }
 }

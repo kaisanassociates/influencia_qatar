@@ -77,9 +77,7 @@ export async function Hero() {
 
         <ImageReveal delay={0.2} className="relative mx-auto aspect-[4/5] w-full max-w-md">
           <div aria-hidden className="absolute inset-[5%] rounded-[48%_48%_1.5rem_1.5rem] border border-crimson/15 bg-warm shadow-[0_32px_90px_rgba(43,10,16,0.12)]" />
-          <div aria-hidden className="absolute inset-[8%] overflow-hidden rounded-[48%_48%_1.2rem_1.2rem] bg-[image:var(--gradient-hero)] opacity-90">
-            <span className="wave-lines absolute inset-0" />
-          </div>
+          <div aria-hidden className="absolute inset-[8%] overflow-hidden rounded-[48%_48%_1.2rem_1.2rem] bg-[image:var(--gradient-hero)] opacity-90" />
           <div aria-hidden className="absolute inset-[10%] rounded-[45%_45%_1rem_1rem] border border-white/35" />
           {photo && circle ? (
             <div className="absolute inset-[12%] overflow-hidden rounded-full border border-white/50 bg-white/10 p-2">
