@@ -39,7 +39,7 @@ const rel = (f: string) => path.relative(SRC, f).split(path.sep).join("/");
 describe("server action authorization guard", () => {
   // Public (participant-facing) actions are authenticated by reference+contact and rate limited instead of by admin login.
   const PUBLIC = new Set(["submitRegistration", "checkStatus", "loadPaymentView", "selectPaymentMethod", "submitPaymentProof", "beginRazorpay", "finishRazorpay", "getMyTicket", "downloadMyCertificate", "signIn", "requestUpload", "scanCheckIn", "addGalleryItems",
-    "startEnrollment", "confirmEnrollment", "verifyLoginCode", "disableMfa"]);
+    "startEnrollment", "confirmEnrollment", "verifyLoginCode", "disableMfa", "applyReferralCode"]);
   const HARMLESS = new Set(["signOut"]); // ends the caller's own session; nothing to protect
   const actionFiles = files.filter((f) => /^"use server"/.test(read(f).trimStart()));
   it("finds the action files", () => { expect(actionFiles.length).toBeGreaterThanOrEqual(6); });

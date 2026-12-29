@@ -13,9 +13,6 @@ const MESSAGES: Record<string, string> = {
   deadline_passed: "The registration deadline has passed.",
   legal_pages_required: "Registration is unavailable until the Privacy Policy and Terms are published.",
   duplicate_registration: "This email or mobile number is already registered for this edition. Use Registration Status to check it.",
-  invalid_referral_code: "That referral code is not valid for this edition.",
-  referral_code_exhausted: "That referral code has reached its use limit.",
-  referral_already_used: "This participant has already used that referral code.",
   capacity_full: "All seats are currently taken. Please contact the team about the waiting list.",
   edition_not_found: "This edition could not be found.",
   rate_limited: "Too many attempts from your network. Please wait a few minutes and try again, or contact the team on WhatsApp.",
@@ -32,9 +29,6 @@ export function RegistrationForm({ editionTitle, editionLabel, officeWa, formCon
   const [state, action, pending] = useActionState<RegisterState, FormData>(submitRegistration, null);
   const [contact, setContact] = useState("");
   const alertRef = useRef<HTMLParagraphElement>(null);
-  const referralField = formConfig.fields.find((field) => field.key === "referral_code");
-  const regularFields = formConfig.fields.filter((field) => field.key !== "referral_code");
-
   useEffect(() => {
     if (state && !state.ok) (document.querySelector<HTMLElement>('[aria-invalid="true"]') ?? alertRef.current)?.focus();
   }, [state]);
@@ -60,7 +54,7 @@ export function RegistrationForm({ editionTitle, editionLabel, officeWa, formCon
       case "short_answer":
         return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}>
           <input {...sel(item.key)} autoComplete={item.key === "full_name" ? "name" : item.key === "organization" ? "organization" : item.key === "designation" ? "organization-title" : item.key === "city" ? "address-level2" : "off"}
-            autoCapitalize={item.key === "referral_code" ? "characters" : undefined} maxLength={item.key === "full_name" ? 120 : item.key === "referral_code" ? 32 : 500} required={item.required} />
+            maxLength={item.key === "full_name" ? 120 : 500} required={item.required} />
         </Field>;
       case "long_answer":
         return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}><textarea {...sel(item.key)} rows={5} maxLength={5000} required={item.required} /></Field>;
@@ -136,7 +130,7 @@ export function RegistrationForm({ editionTitle, editionLabel, officeWa, formCon
     }} className="space-y-6" aria-busy={pending}>
       {state && !state.ok && <p ref={alertRef} tabIndex={-1} role="alert" className="rounded-xl bg-crimson/10 p-4 text-crimson">{MESSAGES[state.code]}{state.code === "rate_limited" && officeWa && <> <a href={waLink(officeWa, "Hello, I am having trouble registering on the website.")} target="_blank" rel="noopener noreferrer" className="font-semibold underline">Open WhatsApp</a></>}</p>}
       <div className="grid gap-6 sm:grid-cols-2">
-        {regularFields.map(renderField)}
+        {formConfig.fields.map(renderField)}
       </div>
 
       <div aria-hidden className="absolute -left-[9999px]"><label>Leave this field empty<input name="hp_check_7f3a" tabIndex={-1} autoComplete="off" data-lpignore="true" data-1p-ignore="true" /></label></div>
@@ -148,8 +142,6 @@ export function RegistrationForm({ editionTitle, editionLabel, officeWa, formCon
         </label>
         {errors("consent") && <p id="consent-err" role="alert" className="mt-1 text-sm text-crimson">{errors("consent")![0]}</p>}
       </div>
-
-      {referralField && renderField(referralField)}
 
       <button type="submit" disabled={pending} className="rounded-full bg-crimson px-8 py-4 text-sm font-semibold uppercase tracking-[0.15em] text-white transition hover:bg-maroon disabled:opacity-60">
         {pending ? "Submitting…" : "Submit registration"}

@@ -43,7 +43,6 @@ const BUILTIN_FIELDS: RegistrationFormField[] = [
   { key: "city", kind: "short_answer", label: "City", hint: "", required: true },
   { key: "category", kind: "dropdown", label: "Participant category", hint: "", required: true, options: CATEGORIES.map(({ value, label }) => ({ value, label })) },
   { key: "previous_participation", kind: "yes_no", label: "Attended a previous Influencia?", hint: "", required: false },
-  { key: "referral_code", kind: "short_answer", label: "Referral code (optional)", hint: "Enter a code provided by the event team", required: false },
 ];
 
 export const DEFAULT_REGISTRATION_FORM: RegistrationFormConfig = {
@@ -93,7 +92,6 @@ const builtinKinds: Record<string, RegistrationFieldKind> = {
   city: "short_answer",
   category: "dropdown",
   previous_participation: "yes_no",
-  referral_code: "short_answer",
 };
 
 export const registrationFormConfigSchema = z.object({
@@ -122,13 +120,14 @@ export const registrationFormConfigSchema = z.object({
   if (contactFields.length === 0 || !contactFields.some((field) => field?.required)) {
     ctx.addIssue({ code: "custom", path: ["fields"], message: "Keep at least one required email or mobile field." });
   }
-  const referralIndex = fields.findIndex((field) => field.key === "referral_code");
-  if (referralIndex !== -1 && referralIndex !== fields.length - 1) {
-    ctx.addIssue({ code: "custom", path: ["fields", referralIndex], message: "Referral code must remain last." });
-  }
 });
 
 export function parseRegistrationFormConfig(value: unknown): RegistrationFormConfig {
-  const parsed = registrationFormConfigSchema.safeParse(value);
+  if (typeof value !== "object" || value === null || !("fields" in value) || !Array.isArray(value.fields)) {
+    return DEFAULT_REGISTRATION_FORM;
+  }
+  const fields = value.fields.filter((field: unknown) =>
+    typeof field !== "object" || field === null || !("key" in field) || field.key !== "referral_code");
+  const parsed = registrationFormConfigSchema.safeParse({ ...value, fields });
   return parsed.success ? parsed.data : DEFAULT_REGISTRATION_FORM;
 }

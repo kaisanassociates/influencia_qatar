@@ -43,9 +43,8 @@ describe("schemas", () => {
     expect(r.email).toBe("test@example.com");
     expect(r.mobile).toBe("+919876543210");
   });
-  it("normalizes optional referral codes and accepts new and legacy registration IDs", () => {
-    expect(registrationSchema.parse({ ...valid, referral_code: " welcome-27 " }).referral_code).toBe("WELCOME-27");
-    expect(registrationSchema.safeParse({ ...valid, referral_code: "invalid code" }).success).toBe(false);
+  it("keeps referral codes out of registration and accepts new and legacy registration IDs", () => {
+    expect(registrationSchema.parse({ ...valid, referral_code: "WELCOME-27" })).not.toHaveProperty("referral_code");
     expect(statusLookupSchema.safeParse({ reference: "IRGQA27001", contact: "test@example.com" }).success).toBe(true);
     expect(statusLookupSchema.safeParse({ reference: "EVENT-20270001", contact: "test@example.com" }).success).toBe(true);
     expect(statusLookupSchema.safeParse({ reference: "INF3-ABC234", contact: "test@example.com" }).success).toBe(true);
@@ -65,11 +64,11 @@ describe("schemas", () => {
 describe("registerParticipant", () => {
   it("succeeds and sends cleaned data without consent/honeypot", async () => {
     const seen: Record<string, unknown>[] = [];
-    const r = await registerParticipant("INF3", { ...valid, referral_code: " friends-27 " }, fakeRepo({}, seen));
+    const r = await registerParticipant("INF3", { ...valid, referral_code: "friends-27" }, fakeRepo({}, seen));
     expect(r).toEqual({ ok: true, reference: "INF3-ABC234" });
     expect(seen[0]).not.toHaveProperty("consent");
     expect(seen[0].whatsapp).toBeNull();
-    expect(seen[0].referral_code).toBe("FRIENDS-27");
+    expect(seen[0]).not.toHaveProperty("referral_code");
   });
   it("returns field errors on invalid input and never hits the repo", async () => {
     const r = await registerParticipant("INF3", { ...valid, email: "bad" }, fakeRepo());

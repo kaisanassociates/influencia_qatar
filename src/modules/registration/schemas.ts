@@ -38,8 +38,6 @@ export const registrationSchema = z.object({
   department: text("Department / industry", 120),
   city: text("City", 80),
   category: z.enum(categoryValues, "Select your category"),
-  referral_code: z.string().optional().transform((v) => clean(v ?? "").toUpperCase())
-    .pipe(z.string().max(32).regex(/^[A-Z0-9-]*$/, "Enter a valid referral code")),
   previous_participation: z.preprocess((v) => v === "yes" || v === "true" || v === true, z.boolean()),
   consent: z.preprocess((v) => v === "on" || v === "true" || v === true, z.boolean().refine((v) => v, "You must accept the privacy policy to register")),
   hp_check_7f3a: optionalText(0).optional(), // honeypot (obscure name so browser autofill never fills it): must stay empty
@@ -58,7 +56,6 @@ export interface RegistrationSubmissionData {
   city: string | null;
   category: string | null;
   previous_participation: boolean;
-  referral_code: string | null;
   custom_answers: Record<string, string | number | string[]>;
   form_snapshot: RegistrationFormConfig["fields"];
 }
@@ -114,11 +111,10 @@ export function parseRegistrationSubmission(raw: Record<string, unknown>, config
           break;
         }
         case "short_answer": {
-          const answer = field.key === "referral_code" ? clean(textValue).toUpperCase() : clean(textValue);
-          const max = field.key === "full_name" ? 120 : field.key === "referral_code" ? 32 : 500;
+          const answer = clean(textValue);
+          const max = field.key === "full_name" ? 120 : 500;
           if (field.key === "full_name" && answer.length < 2) error = "Full name must be at least 2 characters";
           else if (answer.length > max) error = `${field.label} is too long`;
-          else if (field.key === "referral_code" && !/^[A-Z0-9-]*$/.test(answer)) error = "Enter a valid referral code";
           else value = answer;
           break;
         }
@@ -155,7 +151,7 @@ export function parseRegistrationSubmission(raw: Record<string, unknown>, config
       continue;
     }
     if (value === undefined) continue;
-    if (["full_name", "email", "mobile", "whatsapp", "organization", "designation", "department", "city", "category", "previous_participation", "referral_code"].includes(field.key)) {
+    if (["full_name", "email", "mobile", "whatsapp", "organization", "designation", "department", "city", "category", "previous_participation"].includes(field.key)) {
       normalized[field.key] = value;
     } else if (typeof value === "string" || typeof value === "number") {
       customAnswers[field.key] = value;
@@ -185,7 +181,6 @@ export function parseRegistrationSubmission(raw: Record<string, unknown>, config
       city: typeof normalized.city === "string" ? normalized.city : null,
       category: typeof normalized.category === "string" ? normalized.category : null,
       previous_participation: normalized.previous_participation === true,
-      referral_code: typeof normalized.referral_code === "string" ? normalized.referral_code : null,
       custom_answers: customAnswers,
       form_snapshot: config.fields,
     },

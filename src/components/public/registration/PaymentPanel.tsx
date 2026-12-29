@@ -1,7 +1,7 @@
 "use client";
 import Image from "next/image";
 import { useCallback, useEffect, useState, useTransition } from "react";
-import { beginRazorpay, finishRazorpay, loadPaymentView, selectPaymentMethod, submitPaymentProof, type PaymentViewWithQr } from "@/modules/payments/actions";
+import { applyReferralCode, beginRazorpay, finishRazorpay, loadPaymentView, selectPaymentMethod, submitPaymentProof, type PaymentViewWithQr } from "@/modules/payments/actions";
 import { buildUpiUri } from "@/modules/payments/upi-uri";
 import { formatMoney } from "@/modules/payments/fees";
 import { isOfflineMethod } from "@/modules/payments/rules";
@@ -12,12 +12,24 @@ const PROOF_ERRORS: Record<string, string> = {
   reference_or_proof: "Add the transaction reference, a screenshot, or both.",
   too_large: "The file is larger than 5 MB.", unsupported_type: "Upload a JPG, PNG, WebP or PDF.", empty: "The file is empty.",
 };
+const REFERRAL_ERRORS: Record<string, string> = {
+  invalid_referral_code: "That referral code is not valid for this edition.",
+  referral_code_exhausted: "That referral code has reached its use limit.",
+  referral_already_used: "This participant has already used that referral code.",
+  referral_already_applied: "A referral code has already been applied to this registration.",
+  referral_payment_started: "A payment has already been started. Referral codes must be applied before choosing a payment method.",
+  invalid_payment: "This registration can no longer accept a referral code.",
+  unauthorized: "The registration details could not be verified.",
+  unavailable: "We couldn’t apply that code right now. Please try again.",
+};
 type RzpWindow = Window & { Razorpay?: new (o: Record<string, unknown>) => { open(): void } };
 
 export function PaymentPanel({ reference, contact }: { reference: string; contact: string }) {
   const [view, setView] = useState<PaymentViewWithQr | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [referralCode, setReferralCode] = useState("");
+  const [referralResult, setReferralResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, start] = useTransition();
 
   const reload = useCallback(async () => {
@@ -42,9 +54,26 @@ export function PaymentPanel({ reference, contact }: { reference: string; contac
 
   const choose = (code: string) => start(async () => {
     const r = await selectPaymentMethod(reference, contact, code);
-    if (!r.ok) setNote(r.error === "payment_in_progress" ? "A payment is already being verified." : "That payment method isn’t available right now.");
+    if (!r.ok) setNote(r.error === "payment_in_progress" ? "A payment is already being verified."
+      : r.error === "quote_changed" ? "The referral discount changed. Payment amounts have been refreshed."
+        : "That payment method isn’t available right now.");
     await reload();
   });
+
+  const applyCode = (ev: React.FormEvent<HTMLFormElement>) => {
+    ev.preventDefault();
+    const code = referralCode.trim().toUpperCase();
+    start(async () => {
+      const r = await applyReferralCode(reference, contact, code);
+      if (r.ok) {
+        setReferralCode("");
+        setReferralResult({ ok: true, message: `Referral code ${r.code} applied. Eligible discounts are reflected in the payment amounts.` });
+        await reload();
+      } else {
+        setReferralResult({ ok: false, message: REFERRAL_ERRORS[r.error] ?? "We couldn’t apply that code right now. Please try again." });
+      }
+    });
+  };
 
   const onProof = (fd: FormData) => start(async () => {
     fd.set("reference", reference); fd.set("contact", contact); fd.set("paymentId", (live ?? p)!.id);
@@ -76,15 +105,29 @@ export function PaymentPanel({ reference, contact }: { reference: string; contac
   if (p && ["refunded", "partially_refunded"].includes(p.status))
     return <Box title="Payment refunded"><p>A refund has been recorded for this registration. Contact the team for details.</p></Box>;
 
-  if (!view.methods.length)
-    return <Box title="Payment"><p>Payment options are not open yet. Your registration is saved under ID <strong>{reference}</strong>; the team will be in touch, or return to Registration Status later.</p></Box>;
-
   return (
     <Box title="Complete your payment" busy={pending}>
       {note && <p role="status" className="mb-4 rounded-xl bg-white p-3 text-sm">{note}</p>}
       {p?.status === "rejected" && <p role="alert" className="mb-4 rounded-xl bg-crimson/10 p-3 text-crimson">Your last payment submission wasn’t accepted{p.rejectionReason ? `: ${p.rejectionReason}` : "."} Please resubmit below or choose another method.</p>}
 
-      {!live && !(p?.status === "rejected") && (
+      {view.referralApplied ? (
+        <p role="status" className="mb-4 rounded-xl bg-white p-3 text-sm">{view.referralLabel ?? "Referral code"} applied. Eligible discounts are reflected in the payment amounts.</p>
+      ) : !live ? (
+        <form onSubmit={applyCode} className="mb-6 grid gap-3 rounded-xl border border-charcoal/15 bg-white p-4 sm:grid-cols-[1fr_auto] sm:items-end">
+          <label htmlFor="referralCode" className="text-sm">Referral code (optional)
+            <input id="referralCode" name="referralCode" value={referralCode} onChange={(ev) => { setReferralCode(ev.target.value); setReferralResult(null); }}
+              autoCapitalize="characters" maxLength={32} autoComplete="off" className={`${inputCls} mt-1`} />
+          </label>
+          <button type="submit" disabled={pending || !referralCode.trim()} className="rounded-lg bg-crimson px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Apply code</button>
+          {referralResult && <p role={referralResult.ok ? "status" : "alert"} className={`text-sm sm:col-span-2 ${referralResult.ok ? "text-charcoal/70" : "text-crimson"}`}>{referralResult.message}</p>}
+        </form>
+      ) : (
+        <p className="mb-4 text-sm text-charcoal/70">Referral codes must be applied before choosing a payment method.</p>
+      )}
+
+      {!view.methods.length && <p className="mb-4 text-sm text-charcoal/70">Payment options are not open yet. Your registration is saved under ID <strong>{reference}</strong>; the team will be in touch, or return to Registration Status later.</p>}
+
+      {view.methods.length > 0 && !live && !(p?.status === "rejected") && (
         <fieldset className="space-y-3"><legend className="mb-2 text-sm font-medium">Choose a payment method</legend>
           {view.methods.map((m) => (
             <button key={m.code} type="button" disabled={pending} onClick={() => choose(m.code)}
