@@ -14,10 +14,12 @@ export async function SiteHeader({ variant = "default", navItems }: {
   return (
     <>
       <SiteHeaderClient variant={variant} nav={items} logo={mediaUrl(branding.logo_path)} logoAlt={branding.logo_alt || "Influencia"} />
-      <div aria-hidden="true" className="pointer-events-none fixed left-0 top-0 z-40 w-56 opacity-30 sm:w-80">
-        <Image src="/brand/reference/uae-flag-ribbon.png.png" alt="" width={1080} height={1080} sizes="(min-width: 640px) 20rem, 14rem"
-          className="h-auto w-full select-none" />
-      </div>
+      {variant === "home" && (
+        <div aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-40 w-56 opacity-30 sm:w-80">
+          <Image src="/brand/reference/uae-flag-ribbon.png.png" alt="" width={1080} height={1080} sizes="(min-width: 640px) 20rem, 14rem"
+            className="h-auto w-full select-none" />
+        </div>
+      )}
     </>
   );
 }
