@@ -8,7 +8,7 @@ import { Reveal } from "@/components/motion/Reveal";
 import { AnimatedStat } from "@/components/motion/AnimatedStat";
 import { Markdown } from "@/components/content/Markdown";
 import { BlogBlock, EditionsTimeline, GalleryBlock, TestimonialBlock, VideoBlock } from "@/components/content/blocks";
-import { audience, highlights, waLink } from "@/modules/events/site-content";
+import { highlights, waLink } from "@/modules/events/site-content";
 import { getActiveEdition } from "@/modules/events/active-edition";
 import { getContacts } from "@/modules/content/queries";
 import { isSectionType, safeHref, type SectionRow } from "@/modules/content/sections";
@@ -29,11 +29,10 @@ export async function HomeSection({ s }: { s: SectionRow }) {
     case "about":
       return <Section {...common}>
         <div className="grid gap-10 md:grid-cols-[1.2fr_1fr]">
-          <Reveal>{c.body ? <Markdown className="text-lg text-charcoal/80">{c.body}</Markdown> : <p className="text-lg text-charcoal/80">Influencia — {edition.editionLabel} is a {edition.duration} programming workshop on {edition.dateLabel} at {edition.venue}, {edition.city}. It is open to {audience.slice(0, -1).join(", ").toLowerCase()} and the {audience.at(-1)!.toLowerCase()}.</p>}</Reveal>
-          <Reveal delay={0.1}><ul className="grid grid-cols-2 gap-2 text-sm">{audience.map((a) => <li key={a} className="rounded-full border border-crimson/25 bg-white px-4 py-2 text-center">{a}</li>)}</ul></Reveal>
+          <Reveal className="md:col-span-2">{c.body ? <Markdown className="text-lg text-charcoal/80">{c.body}</Markdown> : <p className="text-lg text-charcoal/80">Influencia — {edition.editionLabel} is a {edition.duration} programming workshop on {edition.dateLabel} at {edition.venue}, {edition.city}.</p>}</Reveal>
         </div>
-        <div className="mt-16 grid grid-cols-2 gap-8 md:grid-cols-4">
-          <AnimatedStat value={7} label="Hours" /><AnimatedStat value={3} label="PRP pillars" /><AnimatedStat value={7} label="Audience categories" /><AnimatedStat value={edition.capacity} label="Seats" />
+        <div className="mt-16 grid grid-cols-2 gap-8 md:grid-cols-3">
+          <AnimatedStat value={7} label="Hours" /><AnimatedStat value={3} label="PRP pillars" /><AnimatedStat value={edition.capacity} label="Seats" />
         </div></Section>;
     case "prp": return <Section {...common} tone="dark"><PrpFramework /></Section>;
     case "highlights":

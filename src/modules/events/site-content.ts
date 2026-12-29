@@ -22,11 +22,6 @@ export const edition = {
   capacity: 200,
 } as const;
 
-export const audience = [
-  "Entrepreneurs", "Corporate professionals", "College faculty", "Students",
-  "Business owners", "Managers and leaders", "General public",
-] as const;
-
 export const highlights = [
   { title: "Reflect on 2026, design 2027", body: "A structured look back at the year, and a deliberate plan for the year ahead." },
   { title: "Magnetic Influence", body: "Becoming a person others naturally trust and follow." },
