@@ -3,6 +3,7 @@ import Link from "next/link";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { submitRegistration, type RegisterState } from "@/modules/registration/actions";
 import { CATEGORIES } from "@/modules/registration/categories";
+import type { RegistrationFormConfig } from "@/modules/registration/form-config";
 import { waLink } from "@/modules/events/site-content";
 import { Field, inputCls } from "./Field";
 import { PaymentPanel } from "./PaymentPanel";
@@ -23,10 +24,17 @@ const MESSAGES: Record<string, string> = {
   validation: "Please correct the highlighted fields.",
 };
 
-export function RegistrationForm({ editionTitle, editionLabel, officeWa }: { editionTitle: string; editionLabel: string; officeWa: string | null }) {
+export function RegistrationForm({ editionTitle, editionLabel, officeWa, formConfig }: {
+  editionTitle: string;
+  editionLabel: string;
+  officeWa: string | null;
+  formConfig: RegistrationFormConfig;
+}) {
   const [state, action, pending] = useActionState<RegisterState, FormData>(submitRegistration, null);
   const [email, setEmail] = useState("");
   const alertRef = useRef<HTMLParagraphElement>(null);
+  const regularFields = formConfig.fields.filter((field) => field.key !== "referral_code");
+  const referralField = formConfig.fields.find((field) => field.key === "referral_code")!;
 
   // After a failed submit, move focus to the first invalid field (or the error banner) so keyboard and screen-reader users land on the problem.
   useEffect(() => {
@@ -63,26 +71,41 @@ export function RegistrationForm({ editionTitle, editionLabel, officeWa }: { edi
     }} className="space-y-6" aria-busy={pending}>
       {state && !state.ok && <p ref={alertRef} tabIndex={-1} role="alert" className="rounded-xl bg-crimson/10 p-4 text-crimson">{MESSAGES[state.code]}{state.code === "rate_limited" && officeWa && <> <a href={waLink(officeWa, "Hello, I am having trouble registering on the website.")} target="_blank" rel="noopener noreferrer" className="font-semibold underline">Open WhatsApp</a></>}</p>}
       <div className="grid gap-6 sm:grid-cols-2">
-        <Field label="Full name" name="full_name" errors={e("full_name")}><input {...sel("full_name")} autoComplete="name" required /></Field>
-        <Field label="Email" name="email" errors={e("email")}><input {...sel("email")} type="email" autoComplete="email" required /></Field>
-        <Field label="Mobile number" name="mobile" errors={e("mobile")} hint="10-digit Indian number or with country code"><input {...sel("mobile")} type="tel" inputMode="tel" autoComplete="tel" required /></Field>
-        <Field label="WhatsApp number" name="whatsapp" errors={e("whatsapp")} hint="Leave blank if same as mobile"><input {...sel("whatsapp")} type="tel" inputMode="tel" /></Field>
-        <Field label="Organization / institution" name="organization" errors={e("organization")}><input {...sel("organization")} autoComplete="organization" required /></Field>
-        <Field label="Designation" name="designation" errors={e("designation")}><input {...sel("designation")} autoComplete="organization-title" required /></Field>
-        <Field label="Department / industry" name="department" errors={e("department")}><input {...sel("department")} required /></Field>
-        <Field label="City" name="city" errors={e("city")}><input {...sel("city")} autoComplete="address-level2" required /></Field>
-        <Field label="Participant category" name="category" errors={e("category")}>
-          <select {...sel("category")} defaultValue="" required>
-            <option value="" disabled>Select…</option>
-            {CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-          </select>
-        </Field>
-        <Field label="Referral code (optional)" name="referral_code" errors={e("referral_code")} hint="Enter a code provided by the event team">
-          <input {...sel("referral_code")} autoCapitalize="characters" autoComplete="off" />
-        </Field>
-        <Field label="Attended a previous Influencia?" name="previous_participation" errors={e("previous_participation")}>
-          <select {...sel("previous_participation")} defaultValue="no"><option value="no">No</option><option value="yes">Yes</option></select>
-        </Field>
+        {regularFields.map((field) => {
+          const name = field.key;
+          const hint = field.hint || undefined;
+          switch (field.key) {
+            case "full_name":
+              return <Field key={name} label={field.label} name={name} errors={e(name)} hint={hint}><input {...sel(name)} autoComplete="name" required /></Field>;
+            case "email":
+              return <Field key={name} label={field.label} name={name} errors={e(name)} hint={hint}><input {...sel(name)} type="email" autoComplete="email" required /></Field>;
+            case "mobile":
+              return <Field key={name} label={field.label} name={name} errors={e(name)} hint={hint}><input {...sel(name)} type="tel" inputMode="tel" autoComplete="tel" required /></Field>;
+            case "whatsapp":
+              return <Field key={name} label={field.label} name={name} errors={e(name)} hint={hint}><input {...sel(name)} type="tel" inputMode="tel" /></Field>;
+            case "organization":
+              return <Field key={name} label={field.label} name={name} errors={e(name)} hint={hint}><input {...sel(name)} autoComplete="organization" required /></Field>;
+            case "designation":
+              return <Field key={name} label={field.label} name={name} errors={e(name)} hint={hint}><input {...sel(name)} autoComplete="organization-title" required /></Field>;
+            case "department":
+              return <Field key={name} label={field.label} name={name} errors={e(name)} hint={hint}><input {...sel(name)} required /></Field>;
+            case "city":
+              return <Field key={name} label={field.label} name={name} errors={e(name)} hint={hint}><input {...sel(name)} autoComplete="address-level2" required /></Field>;
+            case "category":
+              return <Field key={name} label={field.label} name={name} errors={e(name)} hint={hint}>
+                <select {...sel(name)} defaultValue="" required>
+                  <option value="" disabled>Select…</option>
+                  {CATEGORIES.map((category) => <option key={category.value} value={category.value}>{category.label}</option>)}
+                </select>
+              </Field>;
+            case "previous_participation":
+              return <Field key={name} label={field.label} name={name} errors={e(name)} hint={hint}>
+                <select {...sel(name)} defaultValue="no"><option value="no">No</option><option value="yes">Yes</option></select>
+              </Field>;
+            case "referral_code":
+              return null;
+          }
+        })}
       </div>
 
       {/* Honeypot: hidden from people and assistive tech; obscure name so browser autofill leaves it alone */}
@@ -95,6 +118,10 @@ export function RegistrationForm({ editionTitle, editionLabel, officeWa }: { edi
         </label>
         {e("consent") && <p id="consent-err" role="alert" className="mt-1 text-sm text-crimson">{e("consent")![0]}</p>}
       </div>
+
+      <Field label={referralField.label} name="referral_code" errors={e("referral_code")} hint={referralField.hint || undefined}>
+        <input {...sel("referral_code")} autoCapitalize="characters" autoComplete="off" />
+      </Field>
 
       <button type="submit" disabled={pending} className="rounded-full bg-crimson px-8 py-4 text-sm font-semibold uppercase tracking-[0.15em] text-white transition hover:bg-maroon disabled:opacity-60">
         {pending ? "Submitting…" : "Submit registration"}

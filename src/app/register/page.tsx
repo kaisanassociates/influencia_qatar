@@ -5,7 +5,7 @@ import { RegistrationForm } from "@/components/public/registration/RegistrationF
 import { RegistrationGate } from "@/components/public/RegistrationGate";
 import { getActiveEdition } from "@/modules/events/active-edition";
 import { getPublicInfo } from "@/modules/events/public-info";
-import { getContacts, getRegistrationLegalReady } from "@/modules/content/queries";
+import { getContacts, getRegistrationFormConfig, getRegistrationLegalReady } from "@/modules/content/queries";
 
 export async function generateMetadata(): Promise<Metadata> {
   const e = await getActiveEdition();
@@ -26,14 +26,16 @@ async function Facts({ code }: { code: string }) {
 }
 
 async function Form() {
-  const [e, legalReady, contacts] = await Promise.all([getActiveEdition(), getRegistrationLegalReady(), getContacts()]);
+  const [e, legalReady, contacts, formConfig] = await Promise.all([
+    getActiveEdition(), getRegistrationLegalReady(), getContacts(), getRegistrationFormConfig(),
+  ]);
   return (
     <RegistrationGate input={{
       registrationOpen: e.registrationOpen, startsAt: e.startsAtIso, endsAt: e.endsAtIso,
       deadline: e.registrationDeadlineIso, legalReady,
     }}>
       <Suspense fallback={null}><Facts code={e.code} /></Suspense>
-      <RegistrationForm editionTitle={e.title} editionLabel={e.editionLabel} officeWa={contacts[0]?.wa ?? null} />
+      <RegistrationForm editionTitle={e.title} editionLabel={e.editionLabel} officeWa={contacts[0]?.wa ?? null} formConfig={formConfig} />
     </RegistrationGate>
   );
 }
