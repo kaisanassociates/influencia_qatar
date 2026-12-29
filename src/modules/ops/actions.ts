@@ -7,6 +7,7 @@ import { can } from "@/lib/rbac";
 import { rateLimitShared } from "@/lib/rate-limit";
 import { audit, run, text } from "@/modules/admin/helpers";
 import { checkIn, checkInByToken, tokenFor, type CheckInOutcome } from "@/modules/attendance/service";
+import { generateEpassPdf } from "@/modules/attendance/epass-pdf";
 import { eligibleWithoutCertificate, getTemplate, issueCertificate } from "@/modules/certificates/service";
 import { notify } from "@/modules/notifications/service";
 import {
@@ -198,6 +199,19 @@ export async function getMyTicket(reference: string, contact: string): Promise<T
     if (!r || r.status !== "confirmed") return null;
     const qr = await QRCode.toDataURL(tokenFor(r.registrationId, r.editionId), { margin: 1, width: 280, errorCorrectionLevel: "M" });
     return { qr, certificate: !!(await certificateForRegistration(r.registrationId)) };
+  } catch { return null; }
+}
+export async function downloadMyEpass(reference: string, contact: string): Promise<{ filename: string; base64: string } | null> {
+  if (!(await client("epass-dl", 10))) return null;
+  try {
+    const r = await authenticateRegistrant({ reference, contact }, supabaseRegistrationRepository);
+    if (!r || r.status !== "confirmed") return null;
+    const pdf = await generateEpassPdf({
+      name: r.fullName, reference: r.reference, editionTitle: r.editionTitle,
+      startsAt: r.startsAt ?? null, venueName: r.venueName ?? null, venueCity: r.venueCity ?? null,
+      checkInToken: tokenFor(r.registrationId, r.editionId),
+    });
+    return { filename: `epass-${r.reference}.pdf`, base64: Buffer.from(pdf).toString("base64") };
   } catch { return null; }
 }
 export async function downloadMyCertificate(reference: string, contact: string): Promise<{ filename: string; base64: string } | null> {

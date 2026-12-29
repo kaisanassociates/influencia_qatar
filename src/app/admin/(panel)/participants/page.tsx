@@ -48,7 +48,10 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   return (
     <>
-      <PageTitle actions={<a className={btnGhost} href={`/admin/export/registrations${qs({ page: undefined })}`}>Export CSV</a>}>Participants</PageTitle>
+      <PageTitle actions={<div className="flex flex-wrap gap-2">
+        <a className={btnGhost} href={`/admin/export/registrations${qs({ page: undefined })}`}>Export CSV</a>
+        <a className={btnGhost} href={`/admin/export/epasses?edition=${encodeURIComponent(edition.code)}`}>Export e-passes (ZIP)</a>
+      </div>}>Participants</PageTitle>
       {can(a.role, "participants.delete") && (cleanup.count ?? 0) > 0 && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
         <span>{cleanup.count} payment-proof file{cleanup.count === 1 ? "" : "s"} from deleted participants still need storage cleanup.</span>
         <form action={retryPurgedProofCleanup}><button className={btn}>Retry file cleanup</button></form>
