@@ -2,6 +2,18 @@
 \set ON_ERROR_STOP off
 select 'PASS featured edition is numbered 4'
 where exists (select 1 from event_editions where code='INF3' and edition_number=4 and is_featured);
+insert into event_editions (event_id, edition_number, code, title, status, is_featured, capacity)
+select ev.id, (select max(edition_number) + 1 from event_editions where event_id=ev.id),
+  'SMOKEFEATURE', 'Smoke featured edition', 'upcoming', false, 0
+from events ev where ev.slug='influencia';
+set role service_role;
+select set_featured_edition((select id from event_editions where code='SMOKEFEATURE'));
+select 'PASS featured edition switched'
+where exists (select 1 from event_editions where code='SMOKEFEATURE' and is_featured)
+  and not exists (select 1 from event_editions where code='INF3' and is_featured);
+select set_featured_edition((select id from event_editions where code='INF3'));
+reset role;
+delete from event_editions where code='SMOKEFEATURE';
 update event_editions set capacity = 1, status = 'active', registration_open = true,
   starts_at = now() - interval '1 hour', ends_at = now() + interval '1 day', registration_deadline = null
 where code='INF3';

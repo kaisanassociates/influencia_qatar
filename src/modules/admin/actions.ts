@@ -115,18 +115,37 @@ export async function openProof(proofId: string): Promise<string | null> {
 
 // ---------- settings ----------
 export async function saveEditionSettings(fd: FormData) {
-  const id = text(fd, "editionId"); const path = `/admin/settings/event?edition=${text(fd, "code")}`;
+  const id = text(fd, "editionId"); const code = text(fd, "code"); const path = `/admin/settings/event?edition=${code}`;
   await run(path, "Event settings saved.", async () => {
     const a = await requirePermission("events.manage");
     const p = editionSettingsSchema.safeParse(Object.fromEntries(fd));
     if (!p.success) throw new Error("invalid_input");
-    const { data: before } = await db().from("event_editions").select("*").eq("id", id).maybeSingle();
+    const { data: before, error: beforeError } = await db().from("event_editions").select("*").eq("id", id).eq("code", code).maybeSingle();
+    if (beforeError) throw new Error(beforeError.message);
+    if (!before) throw new Error("edition_not_found");
     // Registration can't be opened (or kept open on a fresh edit) until the Privacy Policy and Terms are actually published.
     if (p.data.registration_open && !legalReady(await legalPagesState())) throw new Error("legal_pages_required");
     const patch = { ...p.data, whatsapp_group_url: p.data.whatsapp_group_url || null, registration_deadline: istToIso(p.data.registration_deadline), starts_at: istToIso(p.data.starts_at), ends_at: istToIso(p.data.ends_at) };
-    const { error } = await db().from("event_editions").update(patch).eq("id", id);
+    const { data: updated, error } = await db().from("event_editions").update(patch).eq("id", id).eq("code", code).select("id").maybeSingle();
     if (error) throw new Error(error.message);
+    if (!updated) throw new Error("edition_not_found");
     await audit(a.adminId, "edition.updated", "edition", id, before, patch);
+  });
+}
+export async function setFeaturedEdition(fd: FormData) {
+  const id = text(fd, "editionId"); const code = text(fd, "code");
+  await run("/admin/settings/editions", "Featured edition changed.", async () => {
+    const a = await requirePermission("events.manage");
+    const { data: target, error: targetError } = await db().from("event_editions")
+      .select("id,code,title,status").eq("id", id).eq("code", code).maybeSingle();
+    if (targetError) throw new Error(targetError.message);
+    if (!target) throw new Error("edition_not_found");
+    const { data: current, error: currentError } = await db().from("event_editions")
+      .select("id,code,title").eq("is_featured", true).maybeSingle();
+    if (currentError) throw new Error(currentError.message);
+    const { error } = await db().rpc("set_featured_edition", { p_edition_id: id });
+    if (error) throw new Error(error.message);
+    await audit(a.adminId, "edition.featured", "edition", id, current, target);
   });
 }
 export async function savePaymentSettings(fd: FormData) {

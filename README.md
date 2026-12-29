@@ -37,6 +37,7 @@ insert into admin_users (auth_user_id, role_code, display_name)
 values ('<USER-UUID>', 'super_admin', 'Your Name');
 ```
 Further admins are created from **Administrators** in the dashboard (super admin only). Exports are CSV (UTF-8 with BOM; opens in Excel).
+New editions start as drafts and do not replace the homepage edition. Configure the edition, set its status to Upcoming or Active, then choose **Make featured** in **Editions** when it should appear on the homepage. Only one edition can be featured at a time.
 
 ## Email, attendance & certificates (Phase 7)
 - **Email** uses the Resend REST API. Set `EMAIL_PROVIDER_API_KEY` and `EMAIL_FROM` (a verified sender) on the server. Without them nothing breaks: each attempt is recorded as failed (`email_not_configured`) in Admin → Notifications, and WhatsApp click-to-chat links on each participant page still work. Templates are editable in the admin; `{{group_link}}` is only filled for confirmed participants.
