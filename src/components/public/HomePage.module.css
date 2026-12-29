@@ -11,6 +11,6 @@
   --accent: #c8102e;
   --gradient-hero: linear-gradient(90deg, #8e0b20, #c8102e);
   min-height: 100vh;
-  background: #fff;
+  background-color: transparent;
   color: #2b0a10;
 }
