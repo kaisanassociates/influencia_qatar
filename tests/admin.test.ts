@@ -72,11 +72,12 @@ describe("settings validation", () => {
     expect(adminUserSchema.safeParse({ ...base, role: "root" }).success).toBe(false);
   });
   it("referral codes require a safe code, positive offer and finite use count", () => {
-    const base = { edition_id: "00000000-0000-4000-8000-000000000000", code: "friends-27", offer_amount: "100", max_uses: "5" };
-    expect(referralCodeSchema.parse(base)).toMatchObject({ code: "FRIENDS-27", offer_amount: 100, max_uses: 5 });
+    const base = { edition_id: "00000000-0000-4000-8000-000000000000", code: "friends-27", offer_amount: "100", max_uses: "5", remark: " Partner offer " };
+    expect(referralCodeSchema.parse(base)).toMatchObject({ code: "FRIENDS-27", offer_amount: 100, max_uses: 5, remark: "Partner offer" });
     expect(referralCodeSchema.safeParse({ ...base, offer_amount: "0" }).success).toBe(false);
     expect(referralCodeSchema.safeParse({ ...base, max_uses: "1.5" }).success).toBe(false);
     expect(referralCodeSchema.safeParse({ ...base, code: "not a code" }).success).toBe(false);
+    expect(referralCodeSchema.safeParse({ ...base, remark: "r".repeat(501) }).success).toBe(false);
   });
 });
 

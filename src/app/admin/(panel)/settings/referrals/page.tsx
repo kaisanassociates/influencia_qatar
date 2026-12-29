@@ -8,6 +8,7 @@ type ReferralRow = {
   code: string;
   offer_amount: number | string;
   max_uses: number;
+  remark: string;
   active: boolean;
   used_count: number;
 };
@@ -33,7 +34,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       <EditionSwitcher all={all} current={edition} base="/admin/settings/referrals" />
       {schemaMissing ? (
         <Card title="Referral codes are not set up">
-          <p className="text-sm text-charcoal/70">The referral-code tables are unavailable. Confirm that Supabase migration <code>0017_referrals_and_registration_ids.sql</code> has been applied and the API schema cache is refreshed.</p>
+          <p className="text-sm text-charcoal/70">The referral-code schema is unavailable. Confirm that Supabase migrations <code>0017_referrals_and_registration_ids.sql</code> and <code>0021_referral_code_remark.sql</code> have been applied and the API schema cache is refreshed.</p>
         </Card>
       ) : <>
       <p className="mb-5 text-sm text-charcoal/70">
@@ -54,17 +55,21 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
           <label className="text-sm">Maximum uses
             <input name="max_uses" type="number" required min="1" max="1000000" step="1" className={`${field} mt-1`} />
           </label>
+          <label className="text-sm sm:col-span-3">Remark (optional)
+            <textarea name="remark" maxLength={500} rows={3} className={`${field} mt-1`} placeholder="Add a note about this referral code." />
+          </label>
           <div className="sm:col-span-3"><button className={btn}>Create code</button></div>
         </form>
       </Card>
       <Card title="Codes for this edition" className="mt-6">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="border-b border-charcoal/10"><tr><Th>Code</Th><Th>Offer</Th><Th>Uses</Th><Th>Status</Th></tr></thead>
+            <thead className="border-b border-charcoal/10"><tr><Th>Code</Th><Th>Remark</Th><Th>Offer</Th><Th>Uses</Th><Th>Status</Th></tr></thead>
             <tbody className="divide-y divide-charcoal/5">
               {rows.map((row) => (
                 <tr key={row.id}>
                   <Td><strong>{row.code}</strong></Td>
+                  <Td className="max-w-sm whitespace-pre-wrap break-words">{row.remark || "—"}</Td>
                   <Td>{Number(row.offer_amount).toFixed(2)}</Td>
                   <Td>{row.used_count} / {row.max_uses}</Td>
                   <Td><Badge value={!row.active ? "inactive" : row.used_count >= row.max_uses ? "exhausted" : "active"} /></Td>
