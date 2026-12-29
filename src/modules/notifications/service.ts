@@ -7,12 +7,12 @@ import { waLink } from "@/modules/events/site-content";
 const db = () => createAdminClient();
 const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");
 
-interface Ctx { registrationId: string; email: string; mobile: string; whatsapp: string | null; status: string; vars: Vars }
+interface Ctx { registrationId: string; email: string | null; mobile: string | null; whatsapp: string | null; status: string; vars: Vars }
 
 async function context(registrationId: string, extra: Vars): Promise<Ctx | null> {
   const { data } = await db().from("registrations").select("id,reference,status,participants(full_name,email,mobile,whatsapp),event_editions(title,starts_at,venue_name,venue_city,whatsapp_group_url)").eq("id", registrationId).maybeSingle();
   if (!data) return null;
-  const p = data.participants as unknown as { full_name: string; email: string; mobile: string; whatsapp: string | null };
+  const p = data.participants as unknown as { full_name: string; email: string | null; mobile: string | null; whatsapp: string | null };
   const e = data.event_editions as unknown as { title: string; starts_at: string | null; venue_name: string | null; venue_city: string | null; whatsapp_group_url: string | null };
   return {
     registrationId, email: p.email, mobile: p.mobile, whatsapp: p.whatsapp, status: data.status,
@@ -39,6 +39,7 @@ export interface NotifyResult { ok: boolean; error?: string }
 export async function notify(key: TemplateKey, registrationId: string, extra: Vars = {}): Promise<NotifyResult> {
   try {
     const ctx = await context(registrationId, extra); if (!ctx) return { ok: false, error: "not_found" };
+    if (!ctx.email) return { ok: false, error: "no_email" };
     const r = renderTemplate(await template(key), ctx.vars);
     const res = await sendEmail({ to: ctx.email, subject: r.subject, text: r.text, html: textToHtml(r.text) });
     await db().from("notifications").insert({ registration_id: registrationId, channel: "email", template_key: key, status: res.ok ? "sent" : "failed", error: res.ok ? null : res.error, sent_at: res.ok ? new Date().toISOString() : null });
@@ -49,7 +50,8 @@ export async function notify(key: TemplateKey, registrationId: string, extra: Va
 /** wa.me click-to-chat link carrying the rendered message (no WhatsApp API involved). */
 export async function whatsappLink(key: TemplateKey, registrationId: string, extra: Vars = {}): Promise<string | null> {
   const ctx = await context(registrationId, extra); if (!ctx) return null;
-  const number = (ctx.whatsapp || ctx.mobile).replace(/\D/g, ""); if (number.length < 10) return null;
+  const phone = ctx.whatsapp || ctx.mobile; if (!phone) return null;
+  const number = phone.replace(/\D/g, ""); if (number.length < 10) return null;
   const r = renderTemplate(await template(key), ctx.vars);
   return waLink(number, r.text);
 }

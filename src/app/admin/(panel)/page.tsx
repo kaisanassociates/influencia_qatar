@@ -3,8 +3,8 @@ import { enforceMfa, getAdmin } from "@/lib/auth";
 import { dashboard, resolveEdition } from "@/modules/admin/queries";
 import { can } from "@/lib/rbac";
 import { Card, EditionSwitcher, Flash, PageTitle, Stat, type SP, money } from "@/components/admin/ui";
-import { CATEGORIES } from "@/modules/registration/schemas";
 import { loadReadiness } from "@/modules/admin/readiness";
+import { adminRegistrationForm } from "@/modules/content/admin-queries";
 
 export default async function Page({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
@@ -13,9 +13,10 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   enforceMfa(a);
   const { edition, all } = await resolveEdition(sp.edition);
   if (!edition) return <p>No edition exists yet. Create one in the database (see README).</p>;
-  const d = await dashboard(edition);
+  const [d, formConfig] = await Promise.all([dashboard(edition), adminRegistrationForm()]);
   const finance = can(a.role, "payments.read");
-  const label = (v: string) => CATEGORIES.find((c) => c.value === v)?.label ?? v;
+  const categoryLabels = new Map((formConfig.fields.find((item) => item.key === "category")?.options ?? []).map((item) => [item.value, item.label]));
+  const label = (v: string) => v === "unassigned" ? "Uncategorized" : categoryLabels.get(v) ?? v;
   const readiness = a.role === "super_admin" ? await loadReadiness(edition.id) : null;
   const max = Math.max(1, ...Object.values(d.reg.byCategory));
   return (

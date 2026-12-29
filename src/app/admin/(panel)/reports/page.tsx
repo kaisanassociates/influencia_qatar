@@ -2,14 +2,17 @@ import { requirePageAccess } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { dashboard, resolveEdition } from "@/modules/admin/queries";
 import { Card, EditionSwitcher, PageTitle, btnGhost, money, Td, Th, type SP } from "@/components/admin/ui";
-import { CATEGORIES } from "@/modules/registration/schemas";
+import { adminRegistrationForm } from "@/modules/content/admin-queries";
 
 export default async function Page({ searchParams }: { searchParams: SP }) {
   const a = await requirePageAccess(["reports.registration", "reports.finance"]);
   const sp = await searchParams;
   const { edition, all } = await resolveEdition(sp.edition);
   if (!edition) return <p>No edition.</p>;
-  const d = await dashboard(edition);
+  const [d, formConfig] = await Promise.all([dashboard(edition), adminRegistrationForm()]);
+  const categoryLabels = new Map((formConfig.fields.find((item) => item.key === "category")?.options ?? []).map((item) => [item.value, item.label]));
+  const categoryRows = new Map(categoryLabels);
+  for (const value of Object.keys(d.reg.byCategory)) if (!categoryRows.has(value)) categoryRows.set(value, value === "unassigned" ? "Uncategorized" : value);
   const base = `?edition=${edition.code}`;
   return (
     <>
@@ -21,7 +24,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
             <tr className="border-t font-semibold"><Td>Total</Td><Td className="text-right">{d.reg.total}</Td></tr></tbody></table>
         </Card>
         <Card title="Category-wise" className="mb-6">
-          <table className="w-full max-w-md text-sm"><tbody>{CATEGORIES.map((c) => <tr key={c.value}><Td>{c.label}</Td><Td className="text-right">{d.reg.byCategory[c.value] ?? 0}</Td></tr>)}</tbody></table>
+          <table className="w-full max-w-md text-sm"><tbody>{[...categoryRows].map(([value, label]) => <tr key={value}><Td>{label}</Td><Td className="text-right">{d.reg.byCategory[value] ?? 0}</Td></tr>)}</tbody></table>
         </Card>
         <Card title="Attendance & certificates" className="mb-6"><p className="mb-3 text-sm">{d.reg.checkedIn} checked in of {d.reg.confirmed} confirmed ({d.reg.attendanceRate}%).</p><p className="flex gap-3">{can(a.role, "attendance.manage") && <a className={btnGhost} href={`/admin/export/attendance${base}`}>Attendance CSV</a>}{can(a.role, "certificates.manage") && <a className={btnGhost} href={`/admin/export/certificates${base}`}>Certificates CSV</a>}</p></Card>
       </>}

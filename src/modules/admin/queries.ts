@@ -32,7 +32,7 @@ export async function dashboard(edition: EditionLite) {
 }
 
 export interface RegFilters { q?: string; status?: string; category?: string; page?: number }
-const SELECT = "id,reference,status,category,created_at,participants!inner(full_name,email,mobile,organization,city),payments(status,amount,currency,created_at)";
+const SELECT = "id,reference,status,category,created_at,details_snapshot,participants!inner(full_name,email,mobile,organization,city),payments(status,amount,currency,created_at)";
 
 export async function listRegistrations(editionId: string, f: RegFilters, paged = true) {
   let q = db().from("registrations").select(SELECT, { count: "exact" }).eq("edition_id", editionId).order("created_at", { ascending: false });
@@ -49,8 +49,8 @@ export async function listRegistrations(editionId: string, f: RegFilters, paged 
 }
 
 export interface RegistrationRow {
-  id: string; reference: string; status: string; category: string; created_at: string;
-  participants: { full_name: string; email: string; mobile: string; organization: string | null; city: string | null };
+  id: string; reference: string; status: string; category: string | null; created_at: string; details_snapshot: Record<string, unknown>;
+  participants: { full_name: string; email: string | null; mobile: string | null; organization: string | null; city: string | null };
   payments: { status: string; amount: number | string; currency: string; created_at: string }[];
 }
 export const latestPayment = (r: RegistrationRow) => [...(r.payments ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;

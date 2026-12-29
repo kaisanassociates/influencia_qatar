@@ -7,6 +7,7 @@ import { notify } from "@/modules/notifications/service";
 import { registrationIdByReference } from "@/modules/notifications/lookup";
 import { lookupStatus, registerParticipant, type RegisterResult, type StatusResult } from "./service";
 import { registrationLimitKeys } from "./limits";
+import { getRegistrationFormConfig } from "@/modules/content/queries";
 
 async function clientIp() {
   const h = await headers();
@@ -17,15 +18,19 @@ async function clientKey(scope: string) { return `${scope}:${await clientIp()}`;
 export type RegisterState = RegisterResult | null;
 
 export async function submitRegistration(_prev: RegisterState, formData: FormData): Promise<RegisterState> {
-  const raw = Object.fromEntries(formData.entries());
-  // Two limits: a generous per-network ceiling (many people can share one college / hotel Wi-Fi) and a strict per-person one.
-  const keys = registrationLimitKeys(await clientIp(), raw.email);
+  const raw: Record<string, unknown> = Object.fromEntries(formData.entries());
+  // Two limits: a generous per-network ceiling and a strict per-person one, keyed by the contact they submit.
+  const keys = registrationLimitKeys(await clientIp(), raw.email || raw.mobile);
   if (!(await rateLimitShared(keys.network, 30, 10 * 60_000)) || !(await rateLimitShared(keys.person, 5, 10 * 60_000))) return { ok: false, code: "rate_limited" };
   // Honeypot: bots fill the hidden field. Never claim success (a real person whose browser autofilled it must not think they registered).
   if (typeof raw.hp_check_7f3a === "string" && raw.hp_check_7f3a.length > 0) return { ok: false, code: "validation" };
   try {
+    const formConfig = await getRegistrationFormConfig();
+    for (const field of formConfig.fields) {
+      if (field.kind === "checkboxes") raw[field.key] = formData.getAll(field.key).filter((value): value is string => typeof value === "string");
+    }
     const edition = await getActiveEdition();
-    const result = await registerParticipant(edition.code, raw, repo);
+    const result = await registerParticipant(edition.code, raw, repo, new Date(), formConfig);
     if (result.ok) { const id = await registrationIdByReference(result.reference); if (id) await notify("registration_ack", id); }
     return result;
   } catch {

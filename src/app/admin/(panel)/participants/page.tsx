@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requirePageAccess } from "@/lib/auth";
 import { latestPayment, listRegistrations, PAGE_SIZE, resolveEdition } from "@/modules/admin/queries";
-import { CATEGORIES } from "@/modules/registration/schemas";
+import { adminRegistrationCategories, adminRegistrationForm } from "@/modules/content/admin-queries";
 import { Badge, btn, btnGhost, EditionSwitcher, field, PageTitle, Td, Th, type SP } from "@/components/admin/ui";
 
 const STATUSES = ["submitted", "payment_pending", "proof_submitted", "under_verification", "confirmed", "rejected", "cancelled", "waitlisted"];
@@ -12,7 +12,25 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const { edition, all } = await resolveEdition(sp.edition);
   if (!edition) return <p>No edition.</p>;
   const page = Math.max(1, Number(sp.page) || 1);
-  const { rows, total } = await listRegistrations(edition.id, { q: sp.q, status: sp.status, category: sp.category, page });
+  const [{ rows, total }, formConfig, existingCategories] = await Promise.all([
+    listRegistrations(edition.id, { q: sp.q, status: sp.status, category: sp.category, page }),
+    adminRegistrationForm(),
+    adminRegistrationCategories(edition.id),
+  ]);
+  const categoryOptions = formConfig.fields.find((item) => item.key === "category")?.options ?? [];
+  const categories = new Map(categoryOptions.map((item) => [item.value, item.label]));
+  for (const value of existingCategories) if (!categories.has(value)) categories.set(value, value);
+  if (sp.category && !categories.has(sp.category)) categories.set(sp.category, sp.category);
+  const rowCategoryLabel = (row: (typeof rows)[number]) => {
+    if (!row.category) return "—";
+    const rawFields = row.details_snapshot?.form_snapshot;
+    const categoryField = Array.isArray(rawFields) ? rawFields.find((item: unknown) => typeof item === "object" && item !== null && "key" in item && item.key === "category") : null;
+    if (typeof categoryField === "object" && categoryField !== null && "options" in categoryField && Array.isArray(categoryField.options)) {
+      const option = categoryField.options.find((item: unknown) => typeof item === "object" && item !== null && "value" in item && item.value === row.category);
+      if (typeof option === "object" && option !== null && "label" in option && typeof option.label === "string") return option.label;
+    }
+    return categories.get(row.category) ?? row.category;
+  };
   const qs = (o: Record<string, string | number | undefined>) => { const p = new URLSearchParams(); const m = { edition: edition.code, q: sp.q, status: sp.status, category: sp.category, ...o }; for (const [k, v] of Object.entries(m)) if (v) p.set(k, String(v)); return `?${p}`; };
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   return (
@@ -23,7 +41,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         <input type="hidden" name="edition" value={edition.code} />
         <input name="q" defaultValue={sp.q} placeholder="Search name, email, mobile, organization" aria-label="Search" className={field} />
         <select name="status" defaultValue={sp.status ?? ""} aria-label="Status" className={field}><option value="">All statuses</option>{STATUSES.map((s) => <option key={s} value={s}>{s.replace(/_/g, " ")}</option>)}</select>
-        <select name="category" defaultValue={sp.category ?? ""} aria-label="Category" className={field}><option value="">All categories</option>{CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select>
+        <select name="category" defaultValue={sp.category ?? ""} aria-label="Category" className={field}><option value="">All categories</option>{[...categories].map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
         <button className={btn}>Filter</button>
       </form>
       <div className="overflow-x-auto rounded-2xl border border-charcoal/10 bg-white">
@@ -32,8 +50,8 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
             {rows.map((r) => (<tr key={r.id} className="hover:bg-warm">
               <Td><Link className="font-medium text-crimson underline" href={`/admin/participants/${r.id}`}>{r.reference}</Link></Td>
               <Td>{r.participants.full_name}<div className="text-xs text-charcoal/60">{r.participants.organization}</div></Td>
-              <Td><div>{r.participants.email}</div><div className="text-xs text-charcoal/60">{r.participants.mobile}</div></Td>
-              <Td>{CATEGORIES.find((c) => c.value === r.category)?.label}</Td>
+              <Td><div>{r.participants.email ?? "—"}</div><div className="text-xs text-charcoal/60">{r.participants.mobile ?? "—"}</div></Td>
+              <Td>{rowCategoryLabel(r)}</Td>
               <Td><Badge value={r.status} /></Td><Td><Badge value={latestPayment(r)?.status} /></Td></tr>))}
             {rows.length === 0 && <tr><Td className="py-8 text-center text-charcoal/60">No registrations match.</Td></tr>}
           </tbody></table>
