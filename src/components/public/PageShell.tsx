@@ -9,7 +9,7 @@ export function PageShell({ title, eyebrow, children }: { title: string; eyebrow
       <SiteHeader />
       <main id="main" className="flex-1">
         <div className="relative isolate overflow-hidden bg-[image:var(--gradient-hero)] px-5 pb-20 pt-32 text-white">
-          <span aria-hidden className="qatar-geometry pointer-events-none absolute inset-0 -z-10 opacity-80" />
+          <span aria-hidden className="uae-geometry pointer-events-none absolute inset-0 -z-10 opacity-80" />
           <div className="mx-auto max-w-7xl">
             {eyebrow && <p className="inline-flex rounded-full border border-white/20 bg-white/5 px-4 py-2 text-xs uppercase tracking-[0.22em] text-gold backdrop-blur">{eyebrow}</p>}
             <h1 className="mt-5 max-w-5xl font-serif text-4xl leading-[1.05] tracking-tight sm:text-6xl"><TextReveal text={title} /></h1>

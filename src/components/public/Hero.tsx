@@ -36,7 +36,19 @@ export async function Hero() {
   return (
     <section className="relative overflow-hidden bg-white text-charcoal">
       <div aria-hidden className="pointer-events-none absolute -right-40 top-20 h-[32rem] w-[32rem] rounded-full bg-warm blur-3xl" />
-      <div className="mx-auto grid min-h-[82svh] max-w-6xl items-center gap-8 px-5 pb-10 pt-32 lg:grid-cols-[1fr_0.9fr] lg:gap-14 lg:pb-12">
+      <svg aria-hidden="true" viewBox="0 0 720 240" className="pointer-events-none absolute bottom-16 right-0 z-0 hidden h-56 w-[42rem] text-[#c6a15b] opacity-20 lg:block">
+        <g fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M0 220h720" />
+          <path d="M55 220v-62h44v62m-38-62v-26h32v26m-26-26v-22h20v22m-14-22v-18h8v18" />
+          <path d="M135 220v-92h58v92m-49-92v-28h40v28m-31-28v-20h22v20" />
+          <path d="M235 220v-132h64v132m-54-132v-33h44v33m-34-33v-24h24v24m-14-24v-24h4v24" />
+          <path d="M344 220v-72h48v72m-39-72v-24h30v24" />
+          <path d="M430 220v-112h66v112m-56-112v-28h46v28m-36-28v-18h26v18m-16-18v-16h6v16" />
+          <path d="M535 220v-82h54v82m-45-82v-24h36v24" />
+          <path d="M620 220v-61h42v61m-34-61v-21h26v21" />
+        </g>
+      </svg>
+      <div className="relative z-10 mx-auto grid min-h-[82svh] max-w-6xl items-center gap-8 px-5 pb-10 pt-32 lg:grid-cols-[1fr_0.9fr] lg:gap-14 lg:pb-12">
         <div className="relative z-10">
           <Reveal>
             <p className="inline-flex items-center gap-2 rounded-full border border-crimson/15 bg-warm px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-crimson">
@@ -65,7 +77,7 @@ export async function Hero() {
 
         <ImageReveal delay={0.2} className="relative mx-auto aspect-[4/5] w-full max-w-md">
           <div aria-hidden className="absolute inset-[5%] rounded-[48%_48%_1.5rem_1.5rem] border border-crimson/15 bg-warm shadow-[0_32px_90px_rgba(43,10,16,0.12)]" />
-          <div aria-hidden className="qatar-geometry absolute inset-[8%] overflow-hidden rounded-[48%_48%_1.2rem_1.2rem] bg-[image:var(--gradient-hero)] opacity-90" />
+          <div aria-hidden className="uae-geometry absolute inset-[8%] overflow-hidden rounded-[48%_48%_1.2rem_1.2rem] bg-[image:var(--gradient-hero)] opacity-90" />
           <div aria-hidden className="absolute inset-[10%] rounded-[45%_45%_1rem_1rem] border border-white/35" />
           {photo && circle ? (
             <div className="absolute inset-[12%] overflow-hidden rounded-full border border-white/50 bg-white/10 p-2">
