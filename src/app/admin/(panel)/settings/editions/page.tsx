@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requirePageAccess } from "@/lib/auth";
 import { adminEditions } from "@/modules/content/admin-queries";
 import { createEdition } from "@/modules/content/actions";
+import { setFeaturedEdition } from "@/modules/admin/actions";
 import { btn, Badge, Card, field, Flash, PageTitle, when, type SP } from "@/components/admin/ui";
 
 export default async function Page({ searchParams }: { searchParams: SP }) {
@@ -10,11 +11,18 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   return (
     <>
       <PageTitle>Edition control centre</PageTitle><Flash ok={sp.ok} err={sp.err} />
-      <Card title="Editions"><ul className="divide-y divide-charcoal/10">{eds.map((e) => (
-        <li key={e.id} className="flex flex-wrap items-center gap-3 py-3 text-sm"><strong className="min-w-24">{e.code}</strong><span>{e.title}</span><Badge value={e.status} />
-          {e.is_featured && <span className="rounded-full bg-crimson/10 px-2 py-0.5 text-xs text-crimson">featured on homepage</span>}
-          <span className="text-charcoal/60">{when(e.starts_at)} · capacity {e.capacity} · registration {e.registration_open ? "open" : "closed"}</span>
-          <Link className="ml-auto text-crimson underline" href={`/admin/settings/event?edition=${e.code}`}>Settings</Link><Link className="text-crimson underline" href={`/admin/settings/payments?edition=${e.code}`}>Payments</Link></li>))}</ul></Card>
+      <Card title="Editions">
+        <p className="mb-3 text-sm text-charcoal/70">New editions start as drafts and do not replace the homepage edition. Edit the details, set the status to Upcoming or Active, then choose Make featured when ready.</p>
+        <ul className="divide-y divide-charcoal/10">{eds.map((e) => (
+          <li key={e.id} className="flex flex-wrap items-center gap-3 py-3 text-sm"><strong className="min-w-24">{e.code}</strong><span>{e.title}</span><Badge value={e.status} />
+            {e.is_featured ? <span className="rounded-full bg-crimson/10 px-2 py-0.5 text-xs text-crimson">featured on homepage</span>
+              : e.status === "upcoming" || e.status === "active" ? <form action={setFeaturedEdition}>
+                <input type="hidden" name="editionId" value={e.id} /><input type="hidden" name="code" value={e.code} />
+                <button className="text-crimson underline">Make featured</button>
+              </form> : <span className="text-charcoal/60">Set status to Upcoming or Active to feature</span>}
+            <span className="text-charcoal/60">{when(e.starts_at)} · capacity {e.capacity} · registration {e.registration_open ? "open" : "closed"}</span>
+            <Link className="ml-auto text-crimson underline" href={`/admin/settings/event?edition=${e.code}`}>Settings</Link><Link className="text-crimson underline" href={`/admin/settings/payments?edition=${e.code}`}>Payments</Link></li>))}</ul>
+      </Card>
       <Card title="Create a new edition" className="mt-6">
         <p className="mb-3 text-sm text-charcoal/70">Creates a draft edition (registration closed) with its own capacity, payment settings, registrations, galleries and certificates. Open it from Event settings when ready.</p>
         <form action={createEdition} className="grid gap-3 sm:grid-cols-2">

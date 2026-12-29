@@ -18,12 +18,12 @@ begin
         and edition_number = 4
         and id <> target_id
     ) then
-      raise exception 'Cannot correct featured edition number: Edition 4 already exists for this event';
+      raise notice 'Skipped featured edition renumbering: Edition 4 already exists for this event';
+    else
+      update event_editions
+      set edition_number = 4
+      where id = target_id;
     end if;
-
-    update event_editions
-    set edition_number = 4
-    where id = target_id;
   end if;
 end
 $$;
