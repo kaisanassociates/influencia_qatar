@@ -7,7 +7,7 @@ import { supabasePaymentRepository } from "./repository";
 import { upiQrDataUrl, buildUpiUri } from "./upi";
 import { notify, notifyAutoSend } from "@/modules/notifications/service";
 import { registrationIdByReference } from "@/modules/notifications/lookup";
-import { choosePayment, confirmRazorpay, getPaymentView, startRazorpay, submitProof, type Deps, type PayResult, type PaymentView } from "./service";
+import { choosePayment, confirmRazorpay, getPaymentView, redeemReferralCode, startRazorpay, submitProof, type Deps, type PayResult, type PaymentView } from "./service";
 
 function deps(): Deps {
   const e = process.env;
@@ -44,6 +44,11 @@ export async function loadPaymentView(reference: string, contact: string): Promi
 export async function selectPaymentMethod(reference: string, contact: string, method: string) {
   if (await limited("paysel", 20)) return fail<{ paymentId: string }>("unavailable");
   try { return await choosePayment(creds(reference, contact), method, deps()); } catch { return fail<{ paymentId: string }>("unavailable"); }
+}
+
+export async function applyReferralCode(reference: string, contact: string, code: string) {
+  if (await limited("referral", 12)) return fail<{ code: string; discountAmount: number }>("unavailable");
+  try { return await redeemReferralCode(creds(reference, contact), code, deps()); } catch { return fail<{ code: string; discountAmount: number }>("unavailable"); }
 }
 
 export async function submitPaymentProof(formData: FormData): Promise<PayResult<{ hasProof: boolean }>> {

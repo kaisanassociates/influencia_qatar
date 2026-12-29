@@ -4,8 +4,7 @@ import { DEFAULT_REGISTRATION_FORM, type RegistrationFormConfig } from "./form-c
 
 export type RegistrationErrorCode =
   | "validation" | "event_ended" | "registration_closed" | "deadline_passed" | "legal_pages_required" | "duplicate_registration"
-  | "capacity_full" | "edition_not_found" | "invalid_referral_code" | "referral_code_exhausted"
-  | "referral_already_used" | "unavailable" | "rate_limited";
+  | "capacity_full" | "edition_not_found" | "unavailable" | "rate_limited";
 
 export type RegisterResult =
   | { ok: true; reference: string }
@@ -30,7 +29,6 @@ export interface StatusRecord {
 
 const KNOWN = new Set([
   "event_ended", "registration_closed", "deadline_passed", "legal_pages_required", "duplicate_registration", "edition_not_found",
-  "invalid_referral_code", "referral_code_exhausted", "referral_already_used",
 ]);
 
 export async function registerParticipant(

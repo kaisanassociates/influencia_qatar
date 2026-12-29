@@ -5,7 +5,7 @@ import { validateProof, MAX_PROOF_BYTES } from "@/modules/payments/upload";
 import { buildUpiUri, isValidUpiId } from "@/modules/payments/upi";
 import { createOrder, verifyCheckoutSignature, verifyWebhookSignature } from "@/modules/payments/razorpay";
 import {
-  adminRecordRefund, adminRejectPayment, adminVerifyPayment, choosePayment, confirmRazorpay, getPaymentView, handleRazorpayWebhook,
+  adminRecordRefund, adminRejectPayment, adminVerifyPayment, choosePayment, confirmRazorpay, getPaymentView, handleRazorpayWebhook, redeemReferralCode,
   PermissionError, startRazorpay, submitProof, type Deps, type MethodSetting, type PaymentRepository, type PaymentRow,
 } from "@/modules/payments/service";
 import type { StatusRecord } from "@/modules/registration/service";
@@ -25,6 +25,7 @@ function repo(methods: MethodSetting[] = [upi, rzp]) {
     listMethods: async () => methods,
     getLivePayment: async (rid) => [...payments.values()].find((p) => p.registrationId === rid && p.status !== "failed") ?? null,
     getPayment: async (id) => payments.get(id) ?? null,
+    applyReferralCode: async (_rid, code) => { calls.push(`referral:${code}`); return { code, discountAmount: 200 }; },
     createPayment: async (rid, method, amount) => { const id = `p${payments.size + 1}`;
       payments.set(id, { id, registrationId: rid, status: "pending", amount, currency: "INR", method, gatewayOrderId: null, rejectionReason: null, transactionRef: null }); calls.push(`create:${method}:${amount}`); return id; },
     setGatewayOrder: async (id, o) => { payments.get(id)!.gatewayOrderId = o; },
@@ -108,7 +109,26 @@ describe("public payment flow", () => {
   });
   it("works with no payment methods enabled", async () => {
     const r = await getPaymentView(creds, deps(repo([])));
-    expect(r).toMatchObject({ ok: true, view: { methods: [] } });
+    expect(r).toMatchObject({ ok: true, view: { methods: [], referralApplied: false } });
+  });
+  it("applies a referral after registration using verified registration details", async () => {
+    const p = repo();
+    expect(await redeemReferralCode(creds, " friends-27 ", deps(p))).toEqual({ ok: true, code: "FRIENDS-27", discountAmount: 200 });
+    expect(p.calls).toEqual(["referral:FRIENDS-27"]);
+    expect(await redeemReferralCode({ ...creds, contact: "other@example.com" }, "FRIENDS-27", deps(p))).toEqual({ ok: false, error: "unauthorized" });
+    expect(p.calls).toEqual(["referral:FRIENDS-27"]);
+  });
+  it("rejects malformed referral codes before reaching the repository", async () => {
+    const p = repo();
+    expect(await redeemReferralCode(creds, "bad code", deps(p))).toEqual({ ok: false, error: "invalid_referral_code" });
+    expect(p.calls).toEqual([]);
+  });
+  it("maps referral redemption conflicts and unavailable registration states", async () => {
+    const p = repo();
+    p.applyReferralCode = async () => { throw new Error("referral_already_used"); };
+    expect(await redeemReferralCode(creds, "FRIENDS-27", deps(p))).toEqual({ ok: false, error: "referral_already_used" });
+    p.applyReferralCode = async () => { throw new Error("referral_not_available"); };
+    expect(await redeemReferralCode(creds, "FRIENDS-27", deps(p))).toEqual({ ok: false, error: "invalid_payment" });
   });
   it("rejects wrong credentials without touching payments", async () => {
     const p = repo(); const d: Deps = { ...deps(p), reg: { findForStatus: async () => rec } };
@@ -128,7 +148,7 @@ describe("public payment flow", () => {
     const registration = { ...rec, referralDiscount: { label: "Referral FRIENDS", type: "fixed" as const, value: 200 } };
     const d: Deps = { ...deps(p), reg: { findForStatus: async () => registration } };
     const view = await getPaymentView(creds, d);
-    expect(view).toMatchObject({ ok: true, view: { methods: [{ amount: 800, discountLabel: "Referral FRIENDS" }] } });
+    expect(view).toMatchObject({ ok: true, view: { referralApplied: true, referralLabel: "Referral FRIENDS", methods: [{ amount: 800, discountLabel: "Referral FRIENDS" }] } });
     await choosePayment(creds, "upi", d);
     expect(p.calls).toEqual(["create:upi:800"]);
   });
@@ -139,6 +159,11 @@ describe("public payment flow", () => {
   it("refuses after the method deadline", async () => {
     const p = repo([{ ...upi, deadline: "2026-01-01T00:00:00Z" }]);
     expect(await choosePayment(creds, "upi", { ...deps(p), now: new Date("2026-06-01") })).toMatchObject({ error: "method_unavailable" });
+  });
+  it("refreshes the quote if a referral code is applied concurrently with payment selection", async () => {
+    const p = repo();
+    p.createPayment = async () => { throw new Error("payment_quote_changed"); };
+    expect(await choosePayment(creds, "upi", deps(p))).toEqual({ ok: false, error: "quote_changed" });
   });
   it("UPI proof submission: reference only, screenshot only, both", async () => {
     const p = repo(); await choosePayment(creds, "upi", deps(p));

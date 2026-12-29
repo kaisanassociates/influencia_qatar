@@ -32,6 +32,16 @@ export const supabasePaymentRepository: PaymentRepository = {
     const { data, error } = await createAdminClient().from("payments").select(COLS).eq("id", id).maybeSingle();
     if (error) throw error; return data ? toRow(data as Row) : null;
   },
+  async applyReferralCode(registrationId, code) {
+    const { data, error } = await createAdminClient().rpc("apply_referral_code_to_registration", {
+      p_registration: registrationId, p_code: code,
+    });
+    if (error) throw new Error(error.message);
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row) throw new Error("referral_apply_failed");
+    const result = row as { applied_code: string; discount_amount: number | string };
+    return { code: result.applied_code, discountAmount: Number(result.discount_amount) };
+  },
   async createPayment(regId, method, amount, discounts) {
     return (await rpc("create_payment", { p_registration: regId, p_method: method, p_fee: amount, p_discount: discounts })) as string;
   },

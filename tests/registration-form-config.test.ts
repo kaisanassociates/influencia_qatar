@@ -14,8 +14,8 @@ const cloneFields = () => DEFAULT_REGISTRATION_FORM.fields.map((field) => ({
 }));
 
 describe("registration form configuration", () => {
-  it("provides editable built-in fields and keeps referral last", () => {
-    expect(DEFAULT_REGISTRATION_FORM.fields.at(-1)?.key).toBe("referral_code");
+  it("provides editable built-in fields without referral codes", () => {
+    expect(DEFAULT_REGISTRATION_FORM.fields.some((field) => field.key === "referral_code")).toBe(false);
     expect(registrationFormConfigSchema.safeParse(DEFAULT_REGISTRATION_FORM).success).toBe(true);
   });
 
@@ -31,10 +31,10 @@ describe("registration form configuration", () => {
       required: true,
       options: [{ value: "growth", label: "Growth" }, { value: "funding", label: "Funding" }],
     };
-    fields.splice(fields.length - 1, 0, question);
+    fields.push(question);
 
     expect(registrationFormConfigSchema.safeParse({ fields }).success).toBe(true);
-    expect(parseRegistrationFormConfig({ fields }).fields.at(-1)?.key).toBe("referral_code");
+    expect(parseRegistrationFormConfig({ fields }).fields.some((field) => field.key === question.key)).toBe(true);
   });
 
   it("allows removing optional built-ins while retaining a required contact", () => {
@@ -53,9 +53,9 @@ describe("registration form configuration", () => {
     expect(registrationFormConfigSchema.safeParse({ fields: optionalContacts }).success).toBe(false);
   });
 
-  it("rejects referral code anywhere except the last position and rejects invalid choices", () => {
-    const fields = cloneFields();
-    fields.unshift(fields.pop()!);
+  it("strips a legacy referral question and rejects invalid choices", () => {
+    const fields = [...cloneFields(), { key: "referral_code", kind: "short_answer", label: "Referral code", hint: "", required: false }];
+    expect(parseRegistrationFormConfig({ fields }).fields.some((field) => field.key === "referral_code")).toBe(false);
     expect(registrationFormConfigSchema.safeParse({ fields }).success).toBe(false);
 
     const noOptions = cloneFields();

@@ -18,6 +18,7 @@ export interface PaymentRepository {
   listMethods(editionId: string): Promise<MethodSetting[]>;
   getLivePayment(registrationId: string): Promise<PaymentRow | null>;
   getPayment(id: string): Promise<PaymentRow | null>;
+  applyReferralCode(registrationId: string, code: string): Promise<{ code: string; discountAmount: number }>;
   createPayment(registrationId: string, method: string, amount: number, discounts: unknown): Promise<string>;
   setGatewayOrder(paymentId: string, orderId: string): Promise<void>;
   submitProof(paymentId: string, txnRef: string | null, file: { bytes: Uint8Array; mime: string; ext: string } | null): Promise<void>;
@@ -46,8 +47,17 @@ export function publicConfig(code: string, config: Record<string, unknown>) {
 }
 
 export interface PublicMethod { code: string; label: string; amount: number; baseFee: number; discountLabel: string | null; currency: string; config: Record<string, string> }
-export interface PaymentView { payment: Pick<PaymentRow, "id" | "status" | "amount" | "currency" | "method" | "rejectionReason"> | null; methods: PublicMethod[]; registrationStatus: string }
-export type PayError = "unauthorized" | "no_methods" | "method_unavailable" | "invalid_payment" | "invalid_input" | "payment_in_progress" | "unavailable";
+export interface PaymentView {
+  payment: Pick<PaymentRow, "id" | "status" | "amount" | "currency" | "method" | "rejectionReason"> | null;
+  methods: PublicMethod[];
+  registrationStatus: string;
+  referralApplied: boolean;
+  referralLabel: string | null;
+}
+export type PayError =
+  | "unauthorized" | "no_methods" | "method_unavailable" | "invalid_payment" | "invalid_input" | "payment_in_progress" | "quote_changed"
+  | "invalid_referral_code" | "referral_code_exhausted" | "referral_already_used" | "referral_already_applied" | "referral_payment_started"
+  | "unavailable";
 export type PayResult<T> = ({ ok: true } & T) | { ok: false; error: PayError; detail?: string };
 
 async function auth(creds: Record<string, unknown>, d: Deps): Promise<StatusRecord | null> {
@@ -68,7 +78,25 @@ export async function getPaymentView(creds: Record<string, unknown>, d: Deps): P
     .map((m) => { const f = computeFee(m.feeAmount, discountsFor(r, m), m.currency, now);
       return { code: m.code, label: m.label, amount: f.final, baseFee: f.baseFee, discountLabel: f.discountApplied?.label ?? null, currency: m.currency, config: publicConfig(m.code, m.config) }; });
   return { ok: true, view: { registrationStatus: r.status, methods,
-    payment: payment ? { id: payment.id, status: payment.status, amount: payment.amount, currency: payment.currency, method: payment.method, rejectionReason: payment.rejectionReason } : null } };
+    payment: payment ? { id: payment.id, status: payment.status, amount: payment.amount, currency: payment.currency, method: payment.method, rejectionReason: payment.rejectionReason } : null,
+    referralApplied: !!r.referralDiscount, referralLabel: r.referralDiscount?.label ?? null } };
+}
+
+export async function redeemReferralCode(creds: Record<string, unknown>, rawCode: string, d: Deps): Promise<PayResult<{ code: string; discountAmount: number }>> {
+  const r = await auth(creds, d); if (!r) return { ok: false, error: "unauthorized" };
+  if (["confirmed", "rejected", "cancelled"].includes(r.status)) return { ok: false, error: "invalid_payment" };
+  const code = rawCode.trim().toUpperCase();
+  if (!/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(code)) return { ok: false, error: "invalid_referral_code" };
+  try {
+    return { ok: true, ...await d.pay.applyReferralCode(r.registrationId, code) };
+  } catch (e) {
+    const message = e instanceof Error ? e.message : "";
+    const error = ([
+      "invalid_referral_code", "referral_code_exhausted", "referral_already_used",
+      "referral_already_applied", "referral_payment_started",
+    ] as const).find((code) => message.includes(code));
+    return { ok: false, error: message.includes("referral_not_available") ? "invalid_payment" : error ?? "unavailable" };
+  }
 }
 
 export async function choosePayment(creds: Record<string, unknown>, method: string, d: Deps): Promise<PayResult<{ paymentId: string }>> {
@@ -85,6 +113,7 @@ export async function choosePayment(creds: Record<string, unknown>, method: stri
   } catch (e) {
     const m = e instanceof Error ? e.message : "";
     if (m.includes("payment_in_progress")) return { ok: false, error: "payment_in_progress" };
+    if (m.includes("payment_quote_changed")) return { ok: false, error: "quote_changed" };
     if (m.includes("method_unavailable") || m.includes("payment_deadline_passed")) return { ok: false, error: "method_unavailable" };
     return { ok: false, error: "unavailable" };
   }

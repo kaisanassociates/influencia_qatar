@@ -41,7 +41,6 @@ export function RegistrationFormEditor({ initialConfig }: { initialConfig: Regis
   const editable = fields;
   const missingBuiltins = BUILTIN_REGISTRATION_FIELDS.filter((item) => !fields.some((current) => current.key === item.key));
   const contactFields = fields.filter((item) => CONTACT_KEYS.has(item.key));
-  const referral = fields.find((item) => item.key === "referral_code");
   const validation = registrationFormConfigSchema.safeParse({ fields });
 
   const updateField = (key: string, patch: Partial<RegistrationFormField>) => {
@@ -50,13 +49,12 @@ export function RegistrationFormEditor({ initialConfig }: { initialConfig: Regis
 
   const moveField = (key: string, direction: -1 | 1) => {
     setFields((current) => {
-      const fixedReferral = current.find((item) => item.key === "referral_code");
-      const movable = current.filter((item) => item.key !== "referral_code");
-      const index = movable.findIndex((item) => item.key === key);
+      const next = [...current];
+      const index = next.findIndex((item) => item.key === key);
       const target = index + direction;
-      if (index < 0 || target < 0 || target >= movable.length) return current;
-      [movable[index], movable[target]] = [movable[target], movable[index]];
-      return fixedReferral ? [...movable, fixedReferral] : movable;
+      if (index < 0 || target < 0 || target >= next.length) return current;
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
     });
   };
 
@@ -64,11 +62,7 @@ export function RegistrationFormEditor({ initialConfig }: { initialConfig: Regis
     const template = BUILTIN_REGISTRATION_FIELDS.find((item) => item.key === builtinKey);
     if (!template) return;
     const next = copyField(template);
-    setFields((current) => {
-      const referralIndex = current.findIndex((item) => item.key === "referral_code");
-      const position = referralIndex < 0 ? current.length : referralIndex;
-      return [...current.slice(0, position), next, ...current.slice(position)];
-    });
+    setFields((current) => [...current, next]);
     setBuiltinKey("");
   };
 
@@ -86,11 +80,7 @@ export function RegistrationFormEditor({ initialConfig }: { initialConfig: Regis
         { value: optionValue("Option 2"), label: "Option 2" },
       ] } : {}),
     };
-    setFields((current) => {
-      const referralIndex = current.findIndex((item) => item.key === "referral_code");
-      const position = referralIndex < 0 ? current.length : referralIndex;
-      return [...current.slice(0, position), next, ...current.slice(position)];
-    });
+    setFields((current) => [...current, next]);
   };
 
   const removeField = (key: string) => {
@@ -188,15 +178,14 @@ export function RegistrationFormEditor({ initialConfig }: { initialConfig: Regis
                     />
                     Required
                   </label>
-                  <button type="button" className={btnGhost} onClick={() => moveField(item.key, -1)} disabled={item.key === "referral_code" || index === 0} aria-label={`Move ${item.label} up`}>Move up</button>
-                  <button type="button" className={btnGhost} onClick={() => moveField(item.key, 1)} disabled={item.key === "referral_code" || index === editable.length - 1} aria-label={`Move ${item.label} down`}>Move down</button>
+                  <button type="button" className={btnGhost} onClick={() => moveField(item.key, -1)} disabled={index === 0} aria-label={`Move ${item.label} up`}>Move up</button>
+                  <button type="button" className={btnGhost} onClick={() => moveField(item.key, 1)} disabled={index === editable.length - 1} aria-label={`Move ${item.label} down`}>Move down</button>
                   <button type="button" className={btnGhost} onClick={() => removeField(item.key)} disabled={!canRemove}>Remove question</button>
                 </div>
               </fieldset>
             );
           })}
           {editable.length === 0 && <p className="text-sm text-charcoal/70">Add a field or question to start building the form.</p>}
-          {referral && <p className="rounded-lg bg-warm p-3 text-sm text-charcoal/70">Referral code is fixed as the final question before registration submission. You can edit it above or restore it if removed.</p>}
         </div>
       </Card>
       {!validation.success && <p role="alert" className="rounded-xl bg-crimson/10 p-4 text-sm text-crimson">{[...new Set(validation.error.issues.map((issue) => issue.message))].join(" ")}</p>}
