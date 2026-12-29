@@ -24,6 +24,7 @@ export interface RegistrationRepository {
 export interface StatusRecord {
   registrationId: string; editionId: string; reference: string; status: string; fullName: string; email: string | null; mobile: string | null; whatsapp: string | null;
   editionTitle: string; whatsappGroupUrl: string | null; paymentStatus: string | null;
+  startsAt?: string | null; venueName?: string | null; venueCity?: string | null;
   referralDiscount?: { label: string; type: "fixed"; value: number } | null;
 }
 
