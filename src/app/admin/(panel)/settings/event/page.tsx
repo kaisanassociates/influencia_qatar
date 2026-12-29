@@ -12,10 +12,10 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const e = await editionFull(edition.id);
   return (
     <>
-      <PageTitle>Event settings</PageTitle><Flash ok={sp.ok} err={sp.err} />
+      <PageTitle actions={<span className="text-sm text-charcoal/60">{e.code} · {e.title}</span>}>Event settings</PageTitle><Flash ok={sp.ok} err={sp.err} />
       <EditionSwitcher all={all} current={edition} base="/admin/settings/event" />
       <Card>
-        <form action={saveEditionSettings} className="grid gap-4 sm:grid-cols-2">
+        <form key={e.id} action={saveEditionSettings} className="grid gap-4 sm:grid-cols-2">
           <input type="hidden" name="editionId" value={e.id} /><input type="hidden" name="code" value={e.code} />
           <L k="title" label="Title" v={e.title} /><L k="subtitle" label="Subtitle" v={e.subtitle} />
           <L k="starts_at" label="Starts (IST)" type="datetime-local" v={isoToIstInput(e.starts_at)} />

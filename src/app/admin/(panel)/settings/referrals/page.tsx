@@ -1,6 +1,6 @@
 import { requirePageAccess } from "@/lib/auth";
 import { createReferralCode } from "@/modules/admin/actions";
-import { referralCodes, resolveEdition } from "@/modules/admin/queries";
+import { referralCodes, ReferralSchemaMissingError, resolveEdition } from "@/modules/admin/queries";
 import { Badge, btn, Card, EditionSwitcher, field, Flash, PageTitle, Td, Th, type SP } from "@/components/admin/ui";
 
 type ReferralRow = {
@@ -17,13 +17,25 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const { edition, all } = await resolveEdition(sp.edition);
   if (!edition) return <p>No edition.</p>;
-  const rows: ReferralRow[] = await referralCodes(edition.id);
+  let rows: ReferralRow[] = [];
+  let schemaMissing = false;
+  try {
+    rows = await referralCodes(edition.id);
+  } catch (error) {
+    if (!(error instanceof ReferralSchemaMissingError)) throw error;
+    schemaMissing = true;
+  }
 
   return (
     <>
       <PageTitle>Referral codes</PageTitle>
       <Flash ok={sp.ok} err={sp.err} />
       <EditionSwitcher all={all} current={edition} base="/admin/settings/referrals" />
+      {schemaMissing ? (
+        <Card title="Referral codes are not set up">
+          <p className="text-sm text-charcoal/70">The referral-code tables are unavailable. Confirm that Supabase migration <code>0017_referrals_and_registration_ids.sql</code> has been applied and the API schema cache is refreshed.</p>
+        </Card>
+      ) : <>
       <p className="mb-5 text-sm text-charcoal/70">
         Each code gives a fixed offer amount, can be redeemed up to its use limit, and can be used once per participant.
         A use is counted when registration is submitted. The offer uses the currency configured for this edition’s payment methods and cannot reduce a fee below zero.
@@ -63,6 +75,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
           </table>
         </div>
       </Card>
+      </>}
     </>
   );
 }
