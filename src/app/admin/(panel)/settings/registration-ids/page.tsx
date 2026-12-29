@@ -23,7 +23,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     <>
       <PageTitle>Registration ID format</PageTitle><Flash ok={sp.ok} err={sp.err} />
       <Card title="Registration ID pattern">
-        <p className="mb-4 text-sm text-charcoal/70">Set the fixed prefix and the minimum number of digits for the automatically increasing registration number. Existing IDs do not change, and the sequence continues when you update the format.</p>
+        <p className="mb-4 text-sm text-charcoal/70">Set the fixed prefix and the minimum number of digits. Existing IDs do not change; numbers from permanently deleted registrations can be reused.</p>
         <form action={saveRegistrationReferenceSettings} className="grid gap-4 sm:grid-cols-2">
           <label className="text-sm">Prefix
             <input name="prefix" required minLength={2} maxLength={24} defaultValue={settings.prefix} placeholder="IRGQA27" className={`${field} mt-1`} />
@@ -31,7 +31,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
           <label className="text-sm">Number of digits (1-9)
             <input name="digits" type="number" required min={1} max={9} step={1} defaultValue={settings.digits} className={`${field} mt-1`} />
           </label>
-          <p className="text-sm text-charcoal/70 sm:col-span-2">Example format: <code className="rounded bg-warm px-1.5 py-0.5">{example}</code>. The actual number continues from the current sequence.</p>
+          <p className="text-sm text-charcoal/70 sm:col-span-2">Example format: <code className="rounded bg-warm px-1.5 py-0.5">{example}</code>. New IDs use the lowest available number for this prefix.</p>
           <div className="sm:col-span-2"><button className={btn}>Save registration ID format</button></div>
         </form>
       </Card>
