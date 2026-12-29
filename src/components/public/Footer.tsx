@@ -12,7 +12,7 @@ export async function Footer({ variant = "default" }: { variant?: "default" | "h
   const nav = custom ? custom.filter((n) => n.visible) : [...defaultNav];
   return (
     <footer className={`relative isolate overflow-hidden ${home ? "border-t border-rose-100 bg-white text-charcoal/80" : "bg-maroon-deep text-white/80"}`}>
-      {!home && <span aria-hidden className="qatar-geometry pointer-events-none absolute inset-0 opacity-30" />}
+      {!home && <span aria-hidden className="uae-geometry pointer-events-none absolute inset-0 opacity-30" />}
       <div className="relative z-10 mx-auto grid max-w-7xl gap-10 px-5 py-14 md:grid-cols-3">
         <div>
           {logo ? <Image src={logo} alt={branding.logo_alt || "Influencia"} width={220} height={56} className="h-12 w-auto max-w-[14rem] object-contain" /> : <p className={`font-display text-3xl uppercase ${home ? "text-crimson" : "text-white"}`}>Influencia</p>}

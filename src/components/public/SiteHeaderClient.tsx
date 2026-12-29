@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { UaeFlag } from "./UaeFlag";
 
 export function SiteHeaderClient({ nav, logo, logoAlt, variant = "default" }: {
   nav: { href: string; label: string }[];
@@ -30,8 +31,9 @@ export function SiteHeaderClient({ nav, logo, logoAlt, variant = "default" }: {
       ? "fixed left-1/2 top-4 z-50 w-[calc(100%-2rem)] max-w-6xl -translate-x-1/2 rounded-xl border border-rose-200/90 bg-white/80 text-charcoal shadow-[0_8px_30px_rgba(43,10,16,0.1)] backdrop-blur-xl"
       : "fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-maroon-deep/75 text-white shadow-[0_8px_30px_rgba(22,5,12,0.12)] backdrop-blur-xl"}>
       <div className={`mx-auto flex max-w-7xl items-center justify-between ${home ? "px-3 py-2" : "px-5 py-4"}`}>
-        <Link href="/" className={`font-display text-2xl uppercase tracking-wide ${home ? "text-crimson" : "text-white"}`} onClick={() => setOpen(false)} aria-label="Influencia home">
+        <Link href="/" className={`inline-flex items-center gap-3 font-display text-2xl uppercase tracking-wide ${home ? "text-crimson" : "text-white"}`} onClick={() => setOpen(false)} aria-label="Influencia home">
           {logo ? <Image src={logo} alt={logoAlt ?? "Influencia"} width={200} height={48} loading="eager" className="h-10 w-auto max-w-[11rem] object-contain" /> : "Influencia"}
+          <UaeFlag />
         </Link>
         <nav aria-label="Primary" className={`hidden items-center gap-6 text-sm lg:flex ${home ? "text-charcoal/75" : "text-white/85"}`}>
           {nav.map((n) => <Link key={n.href} href={n.href} className={`transition ${home ? "hover:text-crimson" : "hover:text-gold"}`}>{n.label}</Link>)}
