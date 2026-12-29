@@ -6,9 +6,9 @@
  */
 export const edition = {
   code: "INF3",
-  number: 3,
+  number: 4,
   title: "Influencia",
-  editionLabel: "Edition 3",
+  editionLabel: "Edition 4",
   tagline: "Programming 2027: Shaping the Year Ahead…",
   speaker: "Dr. Rashid Gazzali",
   organizer: "Dr. Rashid Gazzali / Influencia Team",

@@ -1,10 +1,10 @@
--- Development seed. Edition 3 details come from the organizer's brief (not fictional); NO participants,
+-- Development seed. Edition 4 details come from the organizer's brief (not fictional); NO participants,
 -- payments or testimonials are seeded. Run only on a non-production database.
 insert into events (slug, name) values ('influencia', 'Influencia') on conflict (slug) do nothing;
 
 insert into event_editions (event_id, edition_number, code, title, subtitle, starts_at, timezone, venue_name, venue_city,
   status, is_featured, capacity, waitlist_enabled, registration_open)
-select id, 3, 'INF3', 'Influencia – Edition 3', 'Programming 2027: Shaping the Year Ahead…',
+select id, 4, 'INF3', 'Influencia – Edition 4', 'Programming 2027: Shaping the Year Ahead…',
   '2026-12-19 00:00:00+05:30', 'Asia/Kolkata', 'Hotel Tiara', 'Calicut, Kerala, India',
   'active', true, 200, false, true
 from events where slug = 'influencia'

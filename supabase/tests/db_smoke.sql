@@ -1,5 +1,7 @@
 -- Run against a scratch DB after migrations. Prints PASS/FAIL lines.
 \set ON_ERROR_STOP off
+select 'PASS featured edition is numbered 4'
+where exists (select 1 from event_editions where code='INF3' and edition_number=4 and is_featured);
 update event_editions set capacity = 1, status = 'active', registration_open = true,
   starts_at = now() - interval '1 hour', ends_at = now() + interval '1 day', registration_deadline = null
 where code='INF3';
