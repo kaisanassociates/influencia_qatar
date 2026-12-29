@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { summarizePayments, summarizeRegistrations } from "@/modules/admin/stats";
 import { csvCell, toCsv } from "@/modules/admin/csv";
-import { adminUserSchema, editionSettingsSchema, isoToIstInput, istToIso, paymentSettingsSchema, referralCodeSchema } from "@/modules/admin/schemas";
+import { adminUserSchema, editionSettingsSchema, isoToIstInput, istToIso, paymentSettingsSchema, referralCodeSchema, registrationReferenceSettingsSchema } from "@/modules/admin/schemas";
 import { can, PERMISSIONS, ROLE_PERMISSIONS } from "@/lib/rbac";
 
 describe("dashboard stats", () => {
@@ -78,6 +78,12 @@ describe("settings validation", () => {
     expect(referralCodeSchema.safeParse({ ...base, max_uses: "1.5" }).success).toBe(false);
     expect(referralCodeSchema.safeParse({ ...base, code: "not a code" }).success).toBe(false);
     expect(referralCodeSchema.safeParse({ ...base, remark: "r".repeat(501) }).success).toBe(false);
+  });
+  it("registration ID formats normalize the prefix and require a bounded digit width", () => {
+    expect(registrationReferenceSettingsSchema.parse({ prefix: " irgqa27 ", digits: "3" })).toEqual({ prefix: "IRGQA27", digits: 3 });
+    expect(registrationReferenceSettingsSchema.parse({ prefix: "Event-QA", digits: "5" })).toEqual({ prefix: "EVENT-QA", digits: 5 });
+    expect(registrationReferenceSettingsSchema.safeParse({ prefix: "bad prefix", digits: "3" }).success).toBe(false);
+    expect(registrationReferenceSettingsSchema.safeParse({ prefix: "IRGQA27", digits: "10" }).success).toBe(false);
   });
 });
 

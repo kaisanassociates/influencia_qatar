@@ -17,7 +17,7 @@ export function StatusForm() {
   return (
     <div className="space-y-8">
       <form onSubmit={(ev) => { ev.preventDefault(); const f = new FormData(ev.currentTarget); setContact(String(f.get("contact") ?? "").trim()); startTransition(() => action(f)); }} className="space-y-6" aria-busy={pending}>
-        <Field label="Registration ID" name="reference"><input id="reference" name="reference" required placeholder="IRGQA27001 or INF3-XXXXXX" className={inputCls} autoCapitalize="characters" /></Field>
+        <Field label="Registration ID" name="reference"><input id="reference" name="reference" required placeholder="Enter your registration ID" className={inputCls} autoCapitalize="characters" /></Field>
         <Field label="Email or mobile number used to register" name="contact"><input id="contact" name="contact" required className={inputCls} autoComplete="off" /></Field>
         <button type="submit" disabled={pending} className="rounded-full bg-crimson px-8 py-4 text-sm font-semibold uppercase tracking-[0.15em] text-white hover:bg-maroon disabled:opacity-60">{pending ? "Checking…" : "Check status"}</button>
       </form>
