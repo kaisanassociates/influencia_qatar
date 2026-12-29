@@ -4,7 +4,7 @@ import { Reveal } from "@/components/motion/Reveal";
 export function Section({ id, eyebrow, title, children, tone = "light" }: {
   id?: string; eyebrow?: string; title: string; children: ReactNode; tone?: "light" | "white" | "dark";
 }) {
-  const bg = tone === "dark" ? "bg-maroon-deep text-white" : tone === "white" ? "bg-white" : "bg-warm";
+  const bg = tone === "dark" ? "bg-maroon-deep text-white" : tone === "white" ? "bg-white/85" : "bg-warm/80";
   return (
     <section id={id} className={`relative py-20 sm:py-28 ${bg}`}>
       <div className="mx-auto max-w-7xl px-5">
