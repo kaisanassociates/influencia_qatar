@@ -14,8 +14,8 @@ export async function SiteHeader({ variant = "default", navItems }: {
   return (
     <>
       <SiteHeaderClient variant={variant} nav={items} logo={mediaUrl(branding.logo_path)} logoAlt={branding.logo_alt || "Influencia"} />
-      <div aria-hidden="true" className="pointer-events-none fixed left-0 top-[4.75rem] z-40 w-36 sm:w-56">
-        <Image src="/brand/reference/uae-flag-ribbon.png.png" alt="" width={1080} height={1080} sizes="(min-width: 640px) 14rem, 9rem"
+      <div aria-hidden="true" className="pointer-events-none fixed left-0 top-0 z-40 w-56 opacity-30 sm:w-80">
+        <Image src="/brand/reference/uae-flag-ribbon.png.png" alt="" width={1080} height={1080} sizes="(min-width: 640px) 20rem, 14rem"
           className="h-auto w-full select-none" />
       </div>
     </>
