@@ -96,14 +96,14 @@ const throwReferralQueryError = (error: { code?: string }) => {
 export async function referralCodes(editionId: string) {
   const d = db();
   const { data, error } = await d.from("referral_codes")
-    .select("id,code,offer_amount,max_uses,remark,active,created_at").eq("edition_id", editionId)
+    .select("id,code,offer_amount,max_uses,purged_uses,remark,active,created_at").eq("edition_id", editionId)
     .order("created_at", { ascending: false });
   if (error) throwReferralQueryError(error);
-  return Promise.all((data ?? []).map(async (row: { id: string; code: string; offer_amount: number | string; max_uses: number; remark: string; active: boolean; created_at: string }) => {
+  return Promise.all((data ?? []).map(async (row: { id: string; code: string; offer_amount: number | string; max_uses: number; purged_uses: number; remark: string; active: boolean; created_at: string }) => {
     const { count, error: countError } = await d.from("referral_redemptions")
       .select("id", { count: "exact", head: true }).eq("referral_code_id", row.id);
     if (countError) throwReferralQueryError(countError);
-    return { ...row, used_count: count ?? 0 };
+    return { ...row, used_count: (count ?? 0) + row.purged_uses };
   }));
 }
 export async function editionFull(id: string) {

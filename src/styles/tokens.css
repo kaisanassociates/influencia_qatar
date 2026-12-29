@@ -19,17 +19,19 @@
   --radius: 0.75rem;
 }
 
-.wave-lines {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' preserveAspectRatio='none'%3E%3Cpath d='M-80 210C190 45 330 340 610 190S1030 80 1510 230' fill='none' stroke='%23ffffff' stroke-opacity='.35' stroke-width='3'/%3E%3Cpath d='M-80 250C200 90 370 380 650 235S1070 125 1510 270' fill='none' stroke='%23c6a15b' stroke-opacity='.55' stroke-width='2'/%3E%3Cpath d='M-80 660C210 500 400 795 700 650S1120 535 1510 700' fill='none' stroke='%23ffffff' stroke-opacity='.25' stroke-width='3'/%3E%3Cpath d='M-80 700C220 540 430 835 730 690S1140 575 1510 740' fill='none' stroke='%23c6a15b' stroke-opacity='.4' stroke-width='2'/%3E%3C/svg%3E");
-  background-position: center;
-  background-size: cover;
-  mask-image: linear-gradient(to bottom, transparent, black 14%, black 86%, transparent);
+.dubai-flag-background {
+  background-color: #fbf9f4;
+  background-image:
+    radial-gradient(ellipse at 78% 8%, rgb(198 161 91 / 10%), transparent 34%),
+    url("/dubai-flag-watermark.svg");
+  background-position: center, right 1.5rem top 7rem;
+  background-repeat: no-repeat;
+  background-size: cover, min(72vw, 900px) auto;
 }
 
-.wave-page-background {
-  background-color: #fbf9f4;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' preserveAspectRatio='none'%3E%3Cpath d='M0 0h1440v108c-185 63-316-51-498 4s-316 103-496 25S174 69 0 150z' fill='%2300732f' fill-opacity='.12'/%3E%3Cpath d='M0 255c206-98 339 65 535 3s326-120 506-52 266 121 399 56v117c-180 85-315-35-493 13s-300 113-490 40S177 356 0 430z' fill='%23c8102e' fill-opacity='.07'/%3E%3Cpath d='M0 685c202-90 349 58 541 0s322-112 500-46 267 112 399 51v210H0z' fill='%23c6a15b' fill-opacity='.13'/%3E%3C/svg%3E");
-  background-position: center top;
-  background-repeat: repeat-y;
-  background-size: 100% 900px;
+@media (max-width: 640px) {
+  .dubai-flag-background {
+    background-position: center, right 1rem top 6rem;
+    background-size: cover, 96vw auto;
+  }
 }

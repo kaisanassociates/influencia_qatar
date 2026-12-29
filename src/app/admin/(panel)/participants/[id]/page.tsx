@@ -2,11 +2,10 @@ import { notFound } from "next/navigation";
 import { requirePageAccess } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { registrationDetail } from "@/modules/admin/queries";
-import { approveRegistration, changeRegistrationStatus, refundPayment, rejectPayment, reviewPayment, updateParticipant, verifyPayment } from "@/modules/admin/actions";
+import { approveRegistration, changeRegistrationStatus, deleteParticipant, refundPayment, rejectPayment, reviewPayment, updateParticipant, verifyPayment } from "@/modules/admin/actions";
 import { ProofButton } from "@/components/admin/ProofButton";
 import { Badge, btn, btnGhost, Card, field, Flash, money, PageTitle, when, type SP } from "@/components/admin/ui";
-import { whatsappLink } from "@/modules/notifications/service";
-import { TEMPLATE_LABELS, type TemplateKey } from "@/modules/notifications/templates";
+import { getNotificationTemplates, whatsappLink } from "@/modules/notifications/service";
 import { resendNotification } from "@/modules/ops/actions";
 import { adminCanReject, adminCanVerify } from "@/modules/payments/rules";
 
@@ -44,8 +43,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     ? categoryOptions.find((item) => item.value === reg.category)?.label ?? reg.category
     : "Not collected";
   const back = `/admin/participants/${id}`;
-  const contactKeys: TemplateKey[] = reg.status === "confirmed" ? ["registration_approved", "event_reminder", "event_day", "post_event_thanks"] : ["registration_ack", "payment_ack"];
-  const wa = can(a.role, "participants.write") ? await Promise.all(contactKeys.map(async (k) => [k, await whatsappLink(k, id)] as const)) : [];
+  const contactTemplates = can(a.role, "participants.write") ? await getNotificationTemplates() : [];
+  const wa = await Promise.all(contactTemplates.map(async (template) => ({
+    ...template,
+    link: await whatsappLink(template.key, id),
+  })));
   const canReview = can(a.role, "registrations.review"), canVerify = can(a.role, "payments.verify"), canRefund = can(a.role, "payments.refund");
   return (
     <>
@@ -91,12 +93,22 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {can(a.role, "participants.write") && (
         <Card title="Contact participant" className="mt-6">
-          <ul className="space-y-2 text-sm">{wa.map(([k, link]) => (
-            <li key={k} className="flex flex-wrap items-center gap-3"><span className="min-w-56">{TEMPLATE_LABELS[k]}</span>
-              {link && <a className={btnGhost} href={link} target="_blank" rel="noopener noreferrer">Open in WhatsApp</a>}
-              <form action={resendNotification}><input type="hidden" name="id" value={id} /><input type="hidden" name="key" value={k} /><button className={btnGhost}>Send email</button></form></li>))}</ul>
+          <ul className="space-y-2 text-sm">{wa.map((template) => (
+            <li key={template.key} className="flex flex-wrap items-center gap-3"><span className="min-w-56">{template.label}</span>
+              {template.link && <a className={btnGhost} href={template.link} target="_blank" rel="noopener noreferrer">Open in WhatsApp</a>}
+              {p.email ? <form action={resendNotification}><input type="hidden" name="id" value={id} /><input type="hidden" name="key" value={template.key} /><button className={btnGhost}>Send email</button></form> : <span className="text-charcoal/50">No email address</span>}
+            </li>))}</ul>
           <p className="mt-3 text-xs text-charcoal/60">WhatsApp opens a click-to-chat with the message prepared; nothing is sent until you press send there. The official group link is only included for confirmed participants.</p>
         </Card>)}
+
+      {can(a.role, "participants.delete") && <Card title="Permanently delete participant" className="mt-6 border-red-300">
+        <p className="mb-3 text-sm text-red-800">This permanently removes this participant across all editions, including registrations, payments and proof files, certificates, attendance, notification history, referral redemptions, and related audit history. Referral-code usage limits are preserved. This cannot be undone.</p>
+        <form action={deleteParticipant} className="flex flex-wrap items-end gap-3">
+          <input type="hidden" name="participantId" value={p.id} />
+          <label className="text-sm">Type DELETE to confirm<input name="confirm" required pattern="DELETE" className={`${field} mt-1 max-w-48`} /></label>
+          <button className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800">Delete participant permanently</button>
+        </form>
+      </Card>}
 
       <Card title="Payments" className="mt-6">
         {!canPay ? <ul className="text-sm">{(d.payments as { id: string; status: string }[]).map((x) => <li key={x.id}><Badge value={x.status} /></li>)}{d.payments.length === 0 && <li>No payment yet.</li>}</ul> :

@@ -4,6 +4,23 @@ export const TEMPLATE_KEYS = [
 ] as const;
 export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
 
+export const AUTO_SEND_TRIGGERS = [
+  "registration_created",
+  "payment_submitted",
+  "payment_verified",
+  "registration_approved",
+] as const;
+export type AutoSendTrigger = (typeof AUTO_SEND_TRIGGERS)[number];
+
+export const AUTO_SEND_TRIGGER_LABELS: Record<AutoSendTrigger, string> = {
+  registration_created: "Registration created",
+  payment_submitted: "Payment submitted",
+  payment_verified: "Payment verified",
+  registration_approved: "Registration approved",
+};
+
+export const isCustomNotificationKey = (key: string) => /^custom_[0-9a-f]{16}$/.test(key);
+
 export const TEMPLATE_LABELS: Record<TemplateKey, string> = {
   registration_ack: "Registration acknowledgement", payment_ack: "Payment details received", payment_rejected: "Payment could not be verified",
   registration_approved: "Registration approved", registration_rejected: "Registration not approved",

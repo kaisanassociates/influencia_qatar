@@ -8,6 +8,7 @@ describe("rbac", () => {
   it("registration admin cannot verify payments or configure them", () => {
     expect(can("registration_admin", "payments.verify")).toBe(false);
     expect(can("registration_admin", "payments.configure")).toBe(false);
+    expect(can("registration_admin", "participants.delete")).toBe(false);
     expect(can("registration_admin", "registrations.review")).toBe(true);
   });
   it("finance admin cannot approve registrations", () => {

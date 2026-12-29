@@ -1,4 +1,5 @@
 "use server";
+import { randomUUID } from "node:crypto";
 import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAdmin, requirePermission } from "@/lib/auth";
@@ -8,7 +9,14 @@ import { audit, run, text } from "@/modules/admin/helpers";
 import { checkIn, checkInByToken, tokenFor, type CheckInOutcome } from "@/modules/attendance/service";
 import { eligibleWithoutCertificate, getTemplate, issueCertificate } from "@/modules/certificates/service";
 import { notify } from "@/modules/notifications/service";
-import { certificateTemplateSchema, bulkSchema, notificationTemplateSchema } from "./schemas";
+import {
+  bulkSchema,
+  certificateTemplateSchema,
+  newNotificationTemplateSchema,
+  notificationKeySchema,
+  notificationTemplateSchema,
+} from "./schemas";
+import { isCustomNotificationKey, TEMPLATE_KEYS } from "@/modules/notifications/templates";
 import { authenticateRegistrant } from "@/modules/registration/service";
 import { supabaseRegistrationRepository } from "@/modules/registration/repository";
 import { certificateForRegistration, renderCertificates } from "@/modules/certificates/service";
@@ -89,18 +97,65 @@ export async function revokeCertificateAction(fd: FormData) {
 export async function saveNotificationTemplate(fd: FormData) {
   await run("/admin/notifications", "Template saved.", async () => {
     const a = await requirePermission("settings.manage");
-    const p = notificationTemplateSchema.safeParse(Object.fromEntries(fd)); if (!p.success) fail();
-    const { error } = await db().from("notification_templates").upsert({ key: p.data!.key, subject: p.data!.subject, body: p.data!.body, updated_at: new Date().toISOString() }, { onConflict: "key" });
+    const p = notificationTemplateSchema.safeParse({
+      ...Object.fromEntries(fd),
+      auto_triggers: fd.getAll("auto_triggers"),
+    });
+    if (!p.success) fail();
+    const row = {
+      key: p.data!.key,
+      subject: p.data!.subject,
+      body: p.data!.body,
+      updated_at: new Date().toISOString(),
+      ...(isCustomNotificationKey(p.data!.key)
+        ? { label: p.data!.label, auto_triggers: p.data!.auto_triggers }
+        : {}),
+    };
+    const { error } = await db().from("notification_templates").upsert(row, { onConflict: "key" });
     if (error) fail(error.message);
     await audit(a.adminId, "notification_template.saved", "notification_template", p.data!.key);
+  });
+}
+export async function createNotificationTemplate(fd: FormData) {
+  await run("/admin/notifications", "Custom notification created.", async () => {
+    const a = await requirePermission("settings.manage");
+    const p = newNotificationTemplateSchema.safeParse({
+      ...Object.fromEntries(fd),
+      auto_triggers: fd.getAll("auto_triggers"),
+    });
+    if (!p.success) fail();
+    const key = `custom_${randomUUID().replace(/-/g, "").slice(0, 16)}`;
+    const { error } = await db().from("notification_templates").insert({
+      key,
+      label: p.data!.label,
+      subject: p.data!.subject,
+      body: p.data!.body,
+      auto_triggers: p.data!.auto_triggers,
+    });
+    if (error) fail(error.message);
+    await audit(a.adminId, "notification_template.created", "notification_template", key);
+  });
+}
+export async function deleteNotificationTemplate(fd: FormData) {
+  await run("/admin/notifications", "Custom notification deleted.", async () => {
+    const a = await requirePermission("settings.manage");
+    const key = text(fd, "key");
+    const parsed = notificationKeySchema.safeParse(key);
+    if (!parsed.success || !isCustomNotificationKey(key)) fail();
+    if (text(fd, "confirm") !== "DELETE") fail("delete_confirmation_required");
+    const { error } = await db().from("notification_templates").delete().eq("key", key);
+    if (error) fail(error.message);
+    await audit(a.adminId, "notification_template.deleted", "notification_template", key);
   });
 }
 export async function resetNotificationTemplate(fd: FormData) {
   await run("/admin/notifications", "Template reset to default.", async () => {
     const a = await requirePermission("settings.manage");
-    const { error } = await db().from("notification_templates").delete().eq("key", text(fd, "key"));
+    const key = text(fd, "key");
+    if (!(TEMPLATE_KEYS as readonly string[]).includes(key)) fail();
+    const { error } = await db().from("notification_templates").delete().eq("key", key);
     if (error) fail(error.message);
-    await audit(a.adminId, "notification_template.reset", "notification_template", text(fd, "key"));
+    await audit(a.adminId, "notification_template.reset", "notification_template", key);
   });
 }
 
@@ -123,7 +178,7 @@ export async function resendNotification(fd: FormData) {
   const id = text(fd, "id"); const key = text(fd, "key"); const path = `/admin/participants/${id}`;
   await run(path, "Email sent.", async () => {
     const a = await requirePermission("participants.write");
-    const parsed = notificationTemplateSchema.shape.key.safeParse(key); if (!parsed.success) fail();
+    const parsed = notificationKeySchema.safeParse(key); if (!parsed.success) fail();
     const r = await notify(parsed.data!, id, { reason: text(fd, "reason") });
     if (!r.ok) fail(r.error === "email_not_configured" ? "email_not_configured" : "unavailable");
     await audit(a.adminId, "notification.sent", "registration", id, null, { key });

@@ -100,4 +100,11 @@ describe("ops schemas", () => {
     expect(notificationTemplateSchema.safeParse({ key: "event_day", subject: "", body: "x" }).success).toBe(false);
     expect(notificationTemplateSchema.safeParse({ key: "unknown", subject: "Hi there", body: "Long enough body text" }).success).toBe(false);
   });
+  it("custom notifications accept only generated keys and the supported automatic triggers", () => {
+    const base = { key: "custom_0123456789abcdef", label: "Arrival details", subject: "See you soon", body: "Here are your arrival details.", auto_triggers: ["registration_created"] };
+    expect(notificationTemplateSchema.safeParse(base).success).toBe(true);
+    expect(notificationTemplateSchema.safeParse({ ...base, key: "custom_bad" }).success).toBe(false);
+    expect(notificationTemplateSchema.safeParse({ ...base, auto_triggers: ["unknown_trigger"] }).success).toBe(false);
+    expect(notificationTemplateSchema.safeParse({ ...base, auto_triggers: ["registration_created", "registration_created"] }).success).toBe(false);
+  });
 });

@@ -5,7 +5,7 @@ import { razorpayConfigured } from "@/lib/env";
 import { supabaseRegistrationRepository } from "@/modules/registration/repository";
 import { supabasePaymentRepository } from "./repository";
 import { upiQrDataUrl, buildUpiUri } from "./upi";
-import { notify } from "@/modules/notifications/service";
+import { notify, notifyAutoSend } from "@/modules/notifications/service";
 import { registrationIdByReference } from "@/modules/notifications/lookup";
 import { choosePayment, confirmRazorpay, getPaymentView, startRazorpay, submitProof, type Deps, type PayResult, type PaymentView } from "./service";
 
@@ -54,7 +54,13 @@ export async function submitPaymentProof(formData: FormData): Promise<PayResult<
     const reference = String(formData.get("reference") ?? "");
     const result = await submitProof(creds(reference, String(formData.get("contact") ?? "")),
       String(formData.get("paymentId") ?? ""), String(formData.get("txnRef") ?? ""), bytes, deps());
-    if (result.ok) { const id = await registrationIdByReference(reference.trim().toUpperCase()); if (id) await notify("payment_ack", id); }
+    if (result.ok) {
+      const id = await registrationIdByReference(reference.trim().toUpperCase());
+      if (id) {
+        await notify("payment_ack", id);
+        await notifyAutoSend("payment_submitted", id);
+      }
+    }
     return result;
   } catch { return fail("unavailable"); }
 }
@@ -66,5 +72,12 @@ export async function beginRazorpay(reference: string, contact: string, paymentI
 
 export async function finishRazorpay(reference: string, contact: string, orderId: string, paymentId: string, signature: string) {
   if (await limited("rzpv", 20)) return fail<object>("unavailable");
-  try { return await confirmRazorpay(creds(reference, contact), { orderId, paymentId, signature }, deps()); } catch { return fail<object>("unavailable"); }
+  try {
+    const result = await confirmRazorpay(creds(reference, contact), { orderId, paymentId, signature }, deps());
+    if (result.ok) {
+      const id = await registrationIdByReference(reference.trim().toUpperCase());
+      if (id) await notifyAutoSend("payment_verified", id);
+    }
+    return result;
+  } catch { return fail<object>("unavailable"); }
 }

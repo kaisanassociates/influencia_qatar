@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { rateLimitShared } from "@/lib/rate-limit";
 import { headers } from "next/headers";
 import { audit, back, run, text } from "./helpers";
-import { notify } from "@/modules/notifications/service";
+import { notify, notifyAutoSend } from "@/modules/notifications/service";
 import { registrationIdForPayment } from "@/modules/notifications/lookup";
 import { getAdmin, requirePermission } from "@/lib/auth";
 import { supabasePaymentRepository as payRepo } from "@/modules/payments/repository";
@@ -18,6 +18,13 @@ import { legalPagesState } from "./readiness";
 import { legalReady } from "./readiness-checks";
 
 const db = () => createAdminClient();
+async function removePurgedProofs(paths: string[]) {
+  const client = db();
+  for (let i = 0; i < paths.length; i += 100) {
+    const { error } = await client.storage.from("private-payment-proofs").remove(paths.slice(i, i + 100));
+    if (error) throw error;
+  }
+}
 
 // ---------- auth ----------
 export async function signIn(fd: FormData) {
@@ -50,7 +57,10 @@ export async function approveRegistration(fd: FormData) {
     const { data, error } = await db().rpc("confirm_registration", { p_registration: id, p_actor: a.adminId });
     if (error) throw new Error(error.message);
     await audit(a.adminId, override && !verified ? "registration.approved_override" : "registration.approved", "registration", id, null, { result: data });
-    if (data === "confirmed") await notify("registration_approved", id);
+    if (data === "confirmed") {
+      await notify("registration_approved", id);
+      await notifyAutoSend("registration_approved", id);
+    }
   });
 }
 export async function changeRegistrationStatus(fd: FormData) {
@@ -81,6 +91,49 @@ export async function updateParticipant(fd: FormData) {
     await audit(a.adminId, "participant.updated", "participant", pid, before, patch);
   });
 }
+export async function deleteParticipant(fd: FormData) {
+  await run("/admin/participants", "Participant and linked records permanently deleted.", async () => {
+    const a = await requirePermission("participants.delete");
+    const participantId = text(fd, "participantId");
+    if (a.role !== "super_admin" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(participantId)) throw new Error("invalid_input");
+    if (text(fd, "confirm") !== "DELETE") throw new Error("delete_confirmation_required");
+    const client = db();
+    const { data: result, error } = await client.rpc("purge_participant_records", {
+      p_participant: participantId,
+      p_actor: a.adminId,
+    });
+    if (error) throw new Error(error.message);
+    const paths = (result as { proof_paths?: string[] } | null)?.proof_paths ?? [];
+    try {
+      await removePurgedProofs(paths);
+      if (paths.length) {
+        const { error: cleanupError } = await client.from("participant_purge_storage_cleanup").delete().in("object_path", paths);
+        if (cleanupError) throw cleanupError;
+      }
+    } catch {
+      throw new Error("payment_proof_cleanup_pending");
+    }
+  });
+}
+export async function retryPurgedProofCleanup() {
+  await run("/admin/participants", "Purged payment-proof cleanup finished.", async () => {
+    const a = await requirePermission("participants.delete");
+    let cleaned = 0;
+    while (true) {
+      const client = db();
+      const { data, error } = await client.from("participant_purge_storage_cleanup")
+        .select("object_path").order("created_at").limit(100);
+      if (error) throw new Error(error.message);
+      const paths = (data ?? []).map((row) => row.object_path);
+      if (!paths.length) break;
+      await removePurgedProofs(paths);
+      const { error: cleanupError } = await client.from("participant_purge_storage_cleanup").delete().in("object_path", paths);
+      if (cleanupError) throw new Error(cleanupError.message);
+      cleaned += paths.length;
+    }
+    await audit(a.adminId, "participant.purge_storage_cleanup", "participant_purge_storage_cleanup", "pending", null, { count: cleaned });
+  });
+}
 
 // ---------- payments ----------
 const actor = (a: { adminId: string; role: import("@/lib/rbac").Role }) => ({ id: a.adminId, role: a.role });
@@ -90,7 +143,12 @@ export async function reviewPayment(fd: FormData) {
 }
 export async function verifyPayment(fd: FormData) {
   const path = text(fd, "back"); const id = text(fd, "paymentId");
-  await run(path, "Payment verified.", async () => { const a = await requirePermission("payments.verify"); await adminVerifyPayment(actor(a), id, payRepo); });
+  await run(path, "Payment verified.", async () => {
+    const a = await requirePermission("payments.verify");
+    await adminVerifyPayment(actor(a), id, payRepo);
+    const regId = await registrationIdForPayment(id);
+    if (regId) await notifyAutoSend("payment_verified", regId);
+  });
 }
 export async function rejectPayment(fd: FormData) {
   const path = text(fd, "back"); const id = text(fd, "paymentId");

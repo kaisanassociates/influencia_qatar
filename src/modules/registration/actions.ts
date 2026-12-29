@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { rateLimitShared } from "@/lib/rate-limit";
 import { getActiveEdition } from "@/modules/events/active-edition";
 import { supabaseRegistrationRepository as repo } from "./repository";
-import { notify } from "@/modules/notifications/service";
+import { notify, notifyAutoSend } from "@/modules/notifications/service";
 import { registrationIdByReference } from "@/modules/notifications/lookup";
 import { lookupStatus, registerParticipant, type RegisterResult, type StatusResult } from "./service";
 import { registrationLimitKeys } from "./limits";
@@ -31,7 +31,13 @@ export async function submitRegistration(_prev: RegisterState, formData: FormDat
     }
     const edition = await getActiveEdition();
     const result = await registerParticipant(edition.code, raw, repo, new Date(), formConfig);
-    if (result.ok) { const id = await registrationIdByReference(result.reference); if (id) await notify("registration_ack", id); }
+    if (result.ok) {
+      const id = await registrationIdByReference(result.reference);
+      if (id) {
+        await notify("registration_ack", id);
+        await notifyAutoSend("registration_created", id);
+      }
+    }
     return result;
   } catch {
     return { ok: false, code: "unavailable" }; // e.g. Supabase not configured; never leak details
