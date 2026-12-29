@@ -194,6 +194,6 @@ export function parseRegistrationSubmission(raw: Record<string, unknown>, config
 
 export const statusLookupSchema = z.object({
   reference: z.string().transform((v) => clean(v).toUpperCase())
-    .pipe(z.string().regex(/^(?:[A-Z0-9]{2,8}-[A-Z0-9]{6}|IRGQA27\d{3,})$/)),
+    .pipe(z.string().min(3).max(40).regex(/^[A-Z0-9]+(?:-[A-Z0-9]+)*$/)),
   contact: z.string().transform(clean).pipe(z.string().min(5).max(200)),
 });

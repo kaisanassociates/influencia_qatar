@@ -66,6 +66,12 @@ export const referralCodeSchema = z.object({
   remark: txt(500),
 });
 
+export const registrationReferenceSettingsSchema = z.object({
+  prefix: z.string().transform((v) => v.trim().toUpperCase())
+    .pipe(z.string().min(2).max(24).regex(/^[A-Z0-9]+(?:-[A-Z0-9]+)*$/, "Use letters, numbers, and single hyphens between groups")),
+  digits: z.coerce.number().int().min(1).max(9),
+});
+
 export const participantEditSchema = z.object({
   full_name: txt(120).pipe(z.string().min(2)), mobile: txt(20), whatsapp: txt(20),
   organization: txt(160), designation: txt(120), department: txt(120), city: txt(80),

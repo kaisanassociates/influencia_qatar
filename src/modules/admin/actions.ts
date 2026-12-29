@@ -11,7 +11,7 @@ import { getAdmin, requirePermission } from "@/lib/auth";
 import { supabasePaymentRepository as payRepo } from "@/modules/payments/repository";
 import { adminRecordRefund, adminRejectPayment, adminStartReview, adminVerifyPayment } from "@/modules/payments/service";
 import { normalizePhone } from "@/modules/registration/schemas";
-import { adminUserSchema, editionSettingsSchema, istToIso, participantEditSchema, paymentSettingsSchema, referralCodeSchema } from "./schemas";
+import { adminUserSchema, editionSettingsSchema, istToIso, participantEditSchema, paymentSettingsSchema, referralCodeSchema, registrationReferenceSettingsSchema } from "./schemas";
 import { proofSignedUrl } from "./queries";
 import { createHash } from "node:crypto";
 import { legalPagesState } from "./readiness";
@@ -223,6 +223,20 @@ export async function savePaymentSettings(fd: FormData) {
     const { error } = await db().from("payment_settings").upsert(row, { onConflict: "edition_id,method_code" });
     if (error) throw new Error(error.message);
     await audit(a.adminId, "payment_settings.updated", "payment_settings", `${editionId}:${method}`, cur, row);
+  });
+}
+
+export async function saveRegistrationReferenceSettings(fd: FormData) {
+  await run("/admin/settings/registration-ids", "Registration ID pattern saved.", async () => {
+    const a = await requirePermission("settings.manage");
+    const p = registrationReferenceSettingsSchema.safeParse(Object.fromEntries(fd));
+    if (!p.success) throw new Error("invalid_input");
+    const key = "registration_reference";
+    const { data: before, error: readError } = await db().from("site_settings").select("value").eq("key", key).maybeSingle();
+    if (readError) throw new Error(readError.message);
+    const { error } = await db().from("site_settings").upsert({ key, value: p.data, is_public: false }, { onConflict: "key" });
+    if (error) throw new Error(error.message);
+    await audit(a.adminId, "registration_reference.updated", "site_settings", key, before?.value ?? null, p.data);
   });
 }
 

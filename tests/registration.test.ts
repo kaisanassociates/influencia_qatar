@@ -47,7 +47,9 @@ describe("schemas", () => {
     expect(registrationSchema.parse({ ...valid, referral_code: " welcome-27 " }).referral_code).toBe("WELCOME-27");
     expect(registrationSchema.safeParse({ ...valid, referral_code: "invalid code" }).success).toBe(false);
     expect(statusLookupSchema.safeParse({ reference: "IRGQA27001", contact: "test@example.com" }).success).toBe(true);
+    expect(statusLookupSchema.safeParse({ reference: "EVENT-20270001", contact: "test@example.com" }).success).toBe(true);
     expect(statusLookupSchema.safeParse({ reference: "INF3-ABC234", contact: "test@example.com" }).success).toBe(true);
+    expect(statusLookupSchema.safeParse({ reference: "ID WITH SPACES", contact: "test@example.com" }).success).toBe(false);
   });
   it("rejects bad category, email, missing consent", () => {
     const r = registrationSchema.safeParse({ ...valid, category: "alien", email: "x", consent: undefined });

@@ -16,6 +16,7 @@ const NAV: { href: string; label: string; perm?: Permission[] }[] = [
   { href: "/admin/settings/event", label: "Event settings", perm: ["events.manage"] },
   { href: "/admin/settings/payments", label: "Payment settings", perm: ["payments.configure"] },
   { href: "/admin/settings/referrals", label: "Referral codes", perm: ["payments.configure"] },
+  { href: "/admin/settings/registration-ids", label: "Registration ID format", perm: ["settings.manage"] },
   { href: "/admin/content/registration-form", label: "Registration form", perm: ["content.manage"] },
   { href: "/admin/content/sections", label: "Homepage sections", perm: ["content.manage"] },
   { href: "/admin/content/pages", label: "Pages", perm: ["content.manage"] },
