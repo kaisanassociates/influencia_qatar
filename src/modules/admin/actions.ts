@@ -183,7 +183,7 @@ export async function createReferralCode(fd: FormData) {
     if (error) throw new Error(error.message);
     if (!data) throw new Error("create_failed");
     await audit(a.adminId, "referral_code.created", "referral_code", data.id, null, {
-      code: p.data.code, edition_id: p.data.edition_id, offer_amount: p.data.offer_amount, max_uses: p.data.max_uses,
+      code: p.data.code, edition_id: p.data.edition_id, offer_amount: p.data.offer_amount, max_uses: p.data.max_uses, remark: p.data.remark,
     });
   });
 }

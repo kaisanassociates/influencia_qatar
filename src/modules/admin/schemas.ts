@@ -63,6 +63,7 @@ export const referralCodeSchema = z.object({
     .pipe(z.string().regex(/^[A-Z0-9][A-Z0-9-]{2,31}$/, "Use 3–32 letters, numbers or hyphens")),
   offer_amount: z.coerce.number().positive().max(10_000_000),
   max_uses: z.coerce.number().int().min(1).max(1_000_000),
+  remark: txt(500),
 });
 
 export const participantEditSchema = z.object({

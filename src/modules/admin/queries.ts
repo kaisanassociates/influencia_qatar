@@ -89,17 +89,17 @@ export class ReferralSchemaMissingError extends Error {
 }
 
 const throwReferralQueryError = (error: { code?: string }) => {
-  if (error.code === "42P01" || error.code === "PGRST205") throw new ReferralSchemaMissingError();
+  if (error.code === "42P01" || error.code === "42703" || error.code === "PGRST205" || error.code === "PGRST204") throw new ReferralSchemaMissingError();
   throw error;
 };
 
 export async function referralCodes(editionId: string) {
   const d = db();
   const { data, error } = await d.from("referral_codes")
-    .select("id,code,offer_amount,max_uses,active,created_at").eq("edition_id", editionId)
+    .select("id,code,offer_amount,max_uses,remark,active,created_at").eq("edition_id", editionId)
     .order("created_at", { ascending: false });
   if (error) throwReferralQueryError(error);
-  return Promise.all((data ?? []).map(async (row: { id: string; code: string; offer_amount: number | string; max_uses: number; active: boolean; created_at: string }) => {
+  return Promise.all((data ?? []).map(async (row: { id: string; code: string; offer_amount: number | string; max_uses: number; remark: string; active: boolean; created_at: string }) => {
     const { count, error: countError } = await d.from("referral_redemptions")
       .select("id", { count: "exact", head: true }).eq("referral_code_id", row.id);
     if (countError) throwReferralQueryError(countError);
