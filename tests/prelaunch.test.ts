@@ -41,7 +41,8 @@ describe("active edition: database overrides, constants are the fallback", () =>
   });
   it("falls back field by field when the DB is empty or has nulls", () => {
     const f = buildActiveEdition(null);
-    expect(f.code).toBe("INF3"); expect(f.fromDatabase).toBe(false); expect(f.registrationOpen).toBeNull();
+    expect(f.code).toBe("INF3"); expect(f.editionNumber).toBe(4); expect(f.editionLabel).toBe("Edition 4");
+    expect(f.fromDatabase).toBe(false); expect(f.registrationOpen).toBeNull();
     const partial = buildActiveEdition({ ...row, title: "  ", starts_at: null, venue_name: null, venue_city: null, subtitle: "  " });
     expect(partial.title).toBe(f.title); expect(partial.startsAtIso).toBe(f.startsAtIso); expect(partial.venue).toBe(f.venue); expect(partial.tagline).toBe(f.tagline);
   });
