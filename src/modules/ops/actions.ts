@@ -22,7 +22,8 @@ export async function scanCheckIn(editionCode: string, token: string): Promise<C
   const a = await getAdmin();
   if (!a || !can(a.role, "attendance.manage")) return { ok: false, error: "unavailable" };
   if (!(await rateLimitShared(`scan:${a.adminId}`, 120, 60_000))) return { ok: false, error: "unavailable" };
-  const { data: ed } = await db().from("event_editions").select("id").eq("code", editionCode).maybeSingle();
+  const { data: ed, error } = await db().from("event_editions").select("id").eq("code", editionCode).maybeSingle();
+  if (error) return { ok: false, error: "unavailable" };
   if (!ed) return { ok: false, error: "not_found" };
   const r = await checkInByToken(token, ed.id, a.adminId);
   if (r.ok && r.result === "checked_in") await audit(a.adminId, "attendance.checked_in", "registration", r.reference, null, { method: "qr" });
@@ -97,7 +98,8 @@ export async function saveNotificationTemplate(fd: FormData) {
 export async function resetNotificationTemplate(fd: FormData) {
   await run("/admin/notifications", "Template reset to default.", async () => {
     const a = await requirePermission("settings.manage");
-    await db().from("notification_templates").delete().eq("key", text(fd, "key"));
+    const { error } = await db().from("notification_templates").delete().eq("key", text(fd, "key"));
+    if (error) fail(error.message);
     await audit(a.adminId, "notification_template.reset", "notification_template", text(fd, "key"));
   });
 }
@@ -108,8 +110,10 @@ export async function sendBulk(fd: FormData) {
   await run(path, "Bulk send finished — see the log below.", async () => {
     const a = await requirePermission("participants.write");
     const p = bulkSchema.safeParse(Object.fromEntries(fd)); if (!p.success) fail();
-    const { data: ed } = await db().from("event_editions").select("id").eq("code", code).single();
-    const { data: regs } = await db().from("registrations").select("id").eq("edition_id", ed!.id).eq("status", "confirmed").limit(1000);
+    const { data: ed, error: editionError } = await db().from("event_editions").select("id").eq("code", code).single();
+    if (editionError) fail(editionError.message);
+    const { data: regs, error: registrationsError } = await db().from("registrations").select("id").eq("edition_id", ed!.id).eq("status", "confirmed").limit(1000);
+    if (registrationsError) fail(registrationsError.message);
     let sent = 0, failed = 0;
     for (const r of regs ?? []) { const res = await notify(p.data!.key, r.id); if (res.ok) sent++; else failed++; }
     await audit(a.adminId, "notification.bulk_sent", "edition", ed!.id, null, { key: p.data!.key, sent, failed });

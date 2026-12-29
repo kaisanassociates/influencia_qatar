@@ -1,6 +1,12 @@
 -- Run after migrations + seed on a scratch DB.
 \set ON_ERROR_STOP off
-update event_editions set capacity = 5 where code='INF3';
+update event_editions set capacity = 5, status = 'active', registration_open = true,
+  starts_at = now() - interval '1 hour', ends_at = now() + interval '1 day', registration_deadline = null
+where code='INF3';
+insert into content_pages (slug, title, body, status)
+values ('privacy', 'Privacy Policy', repeat('x', 201), 'published'),
+       ('terms', 'Terms', repeat('x', 201), 'published')
+on conflict (slug) do update set body = excluded.body, status = excluded.status;
 set role service_role;
 select registration_id as rid from register_for_edition('INF3','{"full_name":"Ops Tester","email":"ops@example.test","mobile":"+919000000011","category":"student"}') \gset
 do $$ begin perform check_in_registration((select id from registrations limit 1),'qr',null); raise notice 'FAIL checked in unconfirmed'; exception when others then raise notice 'PASS unconfirmed cannot check in: %', sqlerrm; end $$;

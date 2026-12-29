@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageShell } from "@/components/public/PageShell";
 import { RegistrationForm } from "@/components/public/registration/RegistrationForm";
+import { RegistrationGate } from "@/components/public/RegistrationGate";
 import { getActiveEdition } from "@/modules/events/active-edition";
 import { getPublicInfo } from "@/modules/events/public-info";
-import { getContacts } from "@/modules/content/queries";
+import { getContacts, getRegistrationLegalReady } from "@/modules/content/queries";
 
 export async function generateMetadata(): Promise<Metadata> {
   const e = await getActiveEdition();
@@ -25,16 +26,23 @@ async function Facts({ code }: { code: string }) {
 }
 
 async function Form() {
-  const [e, contacts] = await Promise.all([getActiveEdition(), getContacts()]);
-  return <RegistrationForm editionTitle={e.title} editionLabel={e.editionLabel} officeWa={contacts[0]?.wa ?? null} />;
+  const [e, legalReady, contacts] = await Promise.all([getActiveEdition(), getRegistrationLegalReady(), getContacts()]);
+  return (
+    <RegistrationGate input={{
+      registrationOpen: e.registrationOpen, startsAt: e.startsAtIso, endsAt: e.endsAtIso,
+      deadline: e.registrationDeadlineIso, legalReady,
+    }}>
+      <Suspense fallback={null}><Facts code={e.code} /></Suspense>
+      <RegistrationForm editionTitle={e.title} editionLabel={e.editionLabel} officeWa={contacts[0]?.wa ?? null} />
+    </RegistrationGate>
+  );
 }
 
 export default async function Page() {
   const e = await getActiveEdition();
   return (
     <PageShell title="Reserve Your Seat" eyebrow={`${e.editionLabel} · ${e.dateLabel}`}>
-      <p className="mb-6 text-charcoal/80">Open to entrepreneurs, corporate professionals, college faculty, students, business owners, managers and leaders, and the general public. Registration is paid; seats are confirmed after payment verification and organizer approval.</p>
-      <Suspense fallback={null}><Facts code={e.code} /></Suspense>
+      <p className="mb-6 text-charcoal/80">Open to entrepreneurs, corporate professionals, college faculty, students, business owners, managers and leaders, and the general public.</p>
       <Suspense fallback={<p>Loading the form…</p>}><Form /></Suspense>
     </PageShell>
   );

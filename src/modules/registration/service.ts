@@ -1,7 +1,8 @@
 import { normalizePhone, registrationSchema, statusLookupSchema, type RegistrationInput } from "./schemas";
+import { registrationBlockReason } from "./gate";
 
 export type RegistrationErrorCode =
-  | "validation" | "registration_closed" | "deadline_passed" | "duplicate_registration"
+  | "validation" | "event_ended" | "registration_closed" | "deadline_passed" | "legal_pages_required" | "duplicate_registration"
   | "capacity_full" | "edition_not_found" | "invalid_referral_code" | "referral_code_exhausted"
   | "referral_already_used" | "unavailable" | "rate_limited";
 
@@ -9,7 +10,10 @@ export type RegisterResult =
   | { ok: true; reference: string }
   | { ok: false; code: RegistrationErrorCode; fieldErrors?: Record<string, string[]> };
 
-export interface Availability { registrationOpen: boolean; confirmed: number; capacity: number; waitlistEnabled: boolean; deadline: string | null }
+export interface Availability {
+  registrationOpen: boolean; startsAt: string | null; endsAt: string | null; confirmed: number; capacity: number;
+  waitlistEnabled: boolean; deadline: string | null; legalReady: boolean;
+}
 
 export interface RegistrationRepository {
   getAvailability(editionCode: string): Promise<Availability | null>;
@@ -24,7 +28,7 @@ export interface StatusRecord {
 }
 
 const KNOWN = new Set([
-  "registration_closed", "deadline_passed", "duplicate_registration", "edition_not_found",
+  "event_ended", "registration_closed", "deadline_passed", "legal_pages_required", "duplicate_registration", "edition_not_found",
   "invalid_referral_code", "referral_code_exhausted", "referral_already_used",
 ]);
 
@@ -37,8 +41,8 @@ export async function registerParticipant(
 
   const a = await repo.getAvailability(editionCode);
   if (!a) return { ok: false, code: "edition_not_found" };
-  if (!a.registrationOpen) return { ok: false, code: "registration_closed" };
-  if (a.deadline && now > new Date(a.deadline)) return { ok: false, code: "deadline_passed" };
+  const blocked = registrationBlockReason(a, now.getTime());
+  if (blocked) return { ok: false, code: blocked };
   if (a.confirmed >= a.capacity && !a.waitlistEnabled) return { ok: false, code: "capacity_full" };
 
   const { hp_check_7f3a: _hp, consent: _c, ...rest } = input;

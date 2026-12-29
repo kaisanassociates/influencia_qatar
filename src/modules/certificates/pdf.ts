@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import "regenerator-runtime/runtime";
 import { PDFDocument, rgb, StandardFonts, type PDFFont } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import QRCode from "qrcode";

@@ -33,7 +33,7 @@ describe("event phase (countdown states)", () => {
 });
 
 describe("active edition: database overrides, constants are the fallback", () => {
-  const row: EditionRow = { code: "INF4", edition_number: 4, title: "Qatar Edition", subtitle: "New theme", starts_at: "2027-03-06T04:30:00+00:00", ends_at: null, venue_name: "Grand Hall", venue_city: "Kochi", capacity: 120, registration_open: true };
+  const row: EditionRow = { code: "INF4", edition_number: 4, title: "Qatar Edition", subtitle: "New theme", starts_at: "2027-03-06T04:30:00+00:00", ends_at: null, registration_deadline: null, venue_name: "Grand Hall", venue_city: "Kochi", capacity: 120, registration_open: true };
   it("uses DB values", () => {
     const e = buildActiveEdition(row);
     expect(e).toMatchObject({ code: "INF4", title: "Qatar Edition", editionLabel: "Edition 4", venue: "Grand Hall", city: "Kochi", shortCity: "Kochi", capacity: 120, registrationOpen: true, tagline: "New theme", fromDatabase: true });

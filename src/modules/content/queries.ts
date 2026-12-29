@@ -46,10 +46,13 @@ export async function getGallery(opts: { editionCode?: string; limit?: number } 
   const { data } = await q; return { items: (data ?? []) as GalleryRow[], editions };
 }
 
-export interface EditionPublic { id: string; code: string; edition_number: number; title: string; subtitle: string | null; starts_at: string | null; venue_name: string | null; venue_city: string | null; status: string }
+export interface EditionPublic {
+  id: string; code: string; edition_number: number; title: string; subtitle: string | null;
+  starts_at: string | null; ends_at: string | null; venue_name: string | null; venue_city: string | null; status: string;
+}
 export async function getPublicEditions(): Promise<EditionPublic[]> {
   "use cache"; cacheTag(CONTENT_TAG); cacheLife("minutes");
-  const { data } = await createPublicClient().from("event_editions").select("id,code,edition_number,title,subtitle,starts_at,venue_name,venue_city,status").order("edition_number");
+  const { data } = await createPublicClient().from("event_editions").select("id,code,edition_number,title,subtitle,starts_at,ends_at,venue_name,venue_city,status").order("edition_number");
   return (data ?? []) as EditionPublic[];
 }
 
@@ -72,6 +75,14 @@ export async function getPage(slug: string): Promise<PageRow | null> {
   "use cache"; cacheTag(CONTENT_TAG); cacheLife("minutes");
   const { data } = await createPublicClient().from("content_pages").select("slug,title,body,seo").eq("slug", slug).maybeSingle();
   return (data as PageRow) ?? null;
+}
+
+export async function getRegistrationLegalReady(): Promise<boolean> {
+  "use cache"; cacheTag(CONTENT_TAG); cacheLife("minutes");
+  const { data, error } = await createPublicClient().from("content_pages").select("slug,body").in("slug", ["privacy", "terms"]);
+  if (error) return false;
+  const ready = new Set((data ?? []).filter((page) => page.body.trim().length > 200).map((page) => page.slug));
+  return ready.has("privacy") && ready.has("terms");
 }
 
 export async function getSocialLinks(): Promise<{ platform: string; url: string }[]> {

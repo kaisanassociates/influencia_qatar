@@ -1,6 +1,12 @@
 -- Run against a scratch DB after migrations. Prints PASS/FAIL lines.
 \set ON_ERROR_STOP off
-update event_editions set capacity = 1 where code='INF3';
+update event_editions set capacity = 1, status = 'active', registration_open = true,
+  starts_at = now() - interval '1 hour', ends_at = now() + interval '1 day', registration_deadline = null
+where code='INF3';
+insert into content_pages (slug, title, body, status)
+values ('privacy', 'Privacy Policy', repeat('x', 201), 'published'),
+       ('terms', 'Terms', repeat('x', 201), 'published')
+on conflict (slug) do update set body = excluded.body, status = excluded.status;
 insert into referral_codes (edition_id,code,offer_amount,max_uses)
 select id,'SMOKE27',100,1 from event_editions where code='INF3';
 set role service_role;
@@ -42,6 +48,27 @@ do $$ begin
   perform register_for_edition('INF3','{"full_name":"Late","email":"l@example.test","mobile":"9","category":"student"}');
   raise notice 'FAIL deadline ignored';
 exception when others then raise notice 'PASS deadline enforced: %', sqlerrm; end $$;
+reset role;
+update event_editions set registration_deadline = null, ends_at = now() - interval '1 second' where code='INF3';
+set role service_role;
+do $$ begin
+  perform register_for_edition('INF3','{"full_name":"Ended","email":"ended@example.test","mobile":"9000000004","category":"student"}');
+  raise exception 'FAIL ended event accepted';
+exception when others then
+  if sqlerrm = 'event_ended' then raise notice 'PASS ended event registration blocked';
+  else raise; end if;
+end $$;
+reset role;
+update event_editions set ends_at = now() + interval '1 day' where code='INF3';
+delete from content_pages where slug = 'terms';
+set role service_role;
+do $$ begin
+  perform register_for_edition('INF3','{"full_name":"No Terms","email":"terms@example.test","mobile":"9000000005","category":"student"}');
+  raise exception 'FAIL registration without terms accepted';
+exception when others then
+  if sqlerrm = 'legal_pages_required' then raise notice 'PASS registration blocked without legal pages';
+  else raise; end if;
+end $$;
 -- anonymous access
 set role anon;
 do $$ begin perform 1 from participants limit 1; raise notice 'FAIL anon read participants'; exception when insufficient_privilege then raise notice 'PASS anon denied participants'; end $$;

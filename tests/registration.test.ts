@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { normalizePhone, registrationSchema, statusLookupSchema } from "@/modules/registration/schemas";
 import { lookupStatus, registerParticipant, type Availability, type RegistrationRepository, type StatusRecord } from "@/modules/registration/service";
+import { registrationBlockReason } from "@/modules/registration/gate";
 import { rateLimit, resetRateLimits } from "@/lib/rate-limit";
 
 const valid = {
@@ -11,7 +12,10 @@ const valid = {
 
 function fakeRepo(over: Partial<Availability> = {}, seen: Record<string, unknown>[] = []): RegistrationRepository & { rec?: StatusRecord } {
   const taken = new Set<string>();
-  const a: Availability = { registrationOpen: true, confirmed: 0, capacity: 200, waitlistEnabled: false, deadline: null, ...over };
+  const a: Availability = {
+    registrationOpen: true, startsAt: "2030-01-01T00:00:00Z", endsAt: null, confirmed: 0, capacity: 200,
+    waitlistEnabled: false, deadline: null, legalReady: true, ...over,
+  };
   return {
     getAvailability: async () => a,
     register: async (_c, data) => {
@@ -79,12 +83,30 @@ describe("registerParticipant", () => {
     expect(await registerParticipant("INF3", valid, fakeRepo({ deadline: "2026-01-01T00:00:00Z" }), new Date("2026-06-01"))).toMatchObject({ code: "deadline_passed" });
     expect(await registerParticipant("INF3", valid, fakeRepo({ confirmed: 200 }))).toMatchObject({ code: "capacity_full" });
   });
+  it("blocks registration after the event ends even if the registration flag is still open", async () => {
+    const repo = fakeRepo({ startsAt: "2026-12-19T00:00:00+05:30", endsAt: "2026-12-19T23:59:59+05:30" });
+    expect(await registerParticipant("INF3", valid, repo, new Date("2026-12-29T00:00:00Z"))).toMatchObject({ code: "event_ended" });
+  });
+  it("requires both legal pages before registration", async () => {
+    expect(await registerParticipant("INF3", valid, fakeRepo({ legalReady: false }))).toMatchObject({ code: "legal_pages_required" });
+  });
   it("allows registration at capacity when waitlist is enabled", async () => {
     expect(await registerParticipant("INF3", valid, fakeRepo({ confirmed: 200, waitlistEnabled: true }))).toMatchObject({ ok: true });
   });
   it("hides unexpected errors behind 'unavailable'", async () => {
     const repo = fakeRepo(); repo.register = async () => { throw new Error("connection string leaked"); };
     expect(await registerParticipant("INF3", valid, repo)).toEqual({ ok: false, code: "unavailable" });
+  });
+});
+
+describe("registration gate", () => {
+  const open = { registrationOpen: true, startsAt: "2027-03-06T00:00:00Z", endsAt: null, deadline: null, legalReady: true };
+  it("blocks expired events, closed flags, deadlines, and unpublished legal pages", () => {
+    expect(registrationBlockReason({ ...open, startsAt: "2026-12-19T00:00:00Z" }, Date.parse("2026-12-29T00:00:00Z"))).toBe("event_ended");
+    expect(registrationBlockReason({ ...open, registrationOpen: false })).toBe("registration_closed");
+    expect(registrationBlockReason({ ...open, deadline: "2026-12-28T00:00:00Z" }, Date.parse("2026-12-29T00:00:00Z"))).toBe("deadline_passed");
+    expect(registrationBlockReason({ ...open, legalReady: false })).toBe("legal_pages_required");
+    expect(registrationBlockReason(open)).toBeNull();
   });
 });
 
