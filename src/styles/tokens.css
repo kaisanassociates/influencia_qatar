@@ -29,9 +29,24 @@
   background-size: cover, min(72vw, 900px) auto;
 }
 
+.uae-flag-hero {
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(rgb(255 255 255 / 72%), rgb(255 255 255 / 72%)),
+    url("/uae-flag-watermark.svg");
+  background-position: center, right 1rem top;
+  background-repeat: no-repeat;
+  background-size: cover, min(94vw, 1280px) auto;
+}
+
 @media (max-width: 640px) {
   .dubai-flag-background {
     background-position: center, right 1rem top 6rem;
     background-size: cover, 96vw auto;
+  }
+
+  .uae-flag-hero {
+    background-position: center, center top;
+    background-size: cover, 145vw auto;
   }
 }
