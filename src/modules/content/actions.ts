@@ -21,7 +21,8 @@ const form = (fd: FormData) => Object.fromEntries(fd.entries());
 async function ensureCategory(kind: "gallery" | "video" | "blog", name: string): Promise<string | null> {
   const n = name.trim(); if (!n) return null;
   const slug = slugify(n); if (!slug) return null;
-  const { data } = await db().from("media_categories").upsert({ kind, name: n, slug }, { onConflict: "kind,slug" }).select("id").single();
+  const { data, error } = await db().from("media_categories").upsert({ kind, name: n, slug }, { onConflict: "kind,slug" }).select("id").single();
+  if (error) fail(error.message);
   return data?.id ?? null;
 }
 
@@ -68,12 +69,16 @@ export async function moveSection(fd: FormData) {
   const id = text(fd, "id"); const dir = text(fd, "dir") === "up" ? -1 : 1;
   await run("/admin/content/sections", "Order updated.", async () => {
     const a = await requirePermission("content.manage");
-    const { data: all } = await db().from("homepage_sections").select("id,sort_order").order("sort_order");
+    const { data: all, error: listError } = await db().from("homepage_sections").select("id,sort_order").order("sort_order");
+    if (listError) fail(listError.message);
     const list = all ?? []; const i = list.findIndex((s) => s.id === id); const j = i + dir;
     if (i < 0 || j < 0 || j >= list.length) return;
     // renumber so equal/odd sort_order values can never block a swap
     const ids = list.map((s) => s.id); [ids[i], ids[j]] = [ids[j], ids[i]];
-    for (let k = 0; k < ids.length; k++) await db().from("homepage_sections").update({ sort_order: (k + 1) * 10 }).eq("id", ids[k]);
+    for (let k = 0; k < ids.length; k++) {
+      const { error } = await db().from("homepage_sections").update({ sort_order: (k + 1) * 10 }).eq("id", ids[k]);
+      if (error) fail(error.message);
+    }
     await audit(a.adminId, "section.reordered", "homepage_section", id, null, { dir });
   });
 }
@@ -81,9 +86,11 @@ export async function deleteSection(fd: FormData) {
   const id = text(fd, "id");
   await run("/admin/content/sections", "Section removed.", async () => {
     const a = await requirePermission("content.manage");
-    const { data: s } = await db().from("homepage_sections").select("type").eq("id", id).single();
+    const { data: s, error: readError } = await db().from("homepage_sections").select("type").eq("id", id).single();
+    if (readError) fail(readError.message);
     if (!s || !SECTION_TYPES[s.type as SectionType]?.custom) fail(); // built-in sections can be hidden, not deleted
-    await db().from("homepage_sections").delete().eq("id", id);
+    const { error } = await db().from("homepage_sections").delete().eq("id", id);
+    if (error) fail(error.message);
     await audit(a.adminId, "section.deleted", "homepage_section", id);
   });
 }
@@ -193,7 +200,10 @@ export async function saveSocial(fd: FormData) {
       const p = socialSchema.safeParse({ platform, url: text(fd, `${platform}_url`), enabled: text(fd, `${platform}_enabled`) });
       if (!p.success) fail();
       const d = p.data!;
-      if (!d.url) await db().from("social_links").delete().eq("platform", platform);
+      if (!d.url) {
+        const { error } = await db().from("social_links").delete().eq("platform", platform);
+        if (error) fail(error.message);
+      }
       else { const { error } = await db().from("social_links").upsert({ platform, url: d.url, enabled: d.enabled }, { onConflict: "platform" }); if (error) fail(error.message); }
     }
     await audit(a.adminId, "social.updated", "social_links", "all");
@@ -209,7 +219,10 @@ export async function saveNavigation(fd: FormData) {
       const p = navItemSchema.safeParse({ label, href, visible: text(fd, `visible_${i}`) === "on" }); if (!p.success) fail();
       items.push(p.data!);
     }
-    if (!items.length) { await db().from("site_settings").delete().eq("key", "nav"); } // empty = use built-in navigation
+    if (!items.length) {
+      const { error } = await db().from("site_settings").delete().eq("key", "nav");
+      if (error) fail(error.message);
+    } // empty = use built-in navigation
     else { const { error } = await db().from("site_settings").upsert({ key: "nav", value: { items }, is_public: true }, { onConflict: "key" }); if (error) fail(error.message); }
     await audit(a.adminId, "navigation.updated", "site_settings", "nav", null, { count: items.length });
   });
@@ -221,14 +234,18 @@ export async function createEdition(fd: FormData) {
     const a = await requirePermission("events.manage");
     const p = editionCreateSchema.safeParse(form(fd)); if (!p.success) fail();
     const d = p.data!;
-    const { data: ev } = await db().from("events").select("id").eq("slug", "influencia").single();
-    const { data: last } = await db().from("event_editions").select("edition_number").order("edition_number", { ascending: false }).limit(1).maybeSingle();
+    const { data: ev, error: eventError } = await db().from("events").select("id").eq("slug", "influencia").single();
+    if (eventError) fail(eventError.message);
+    const { data: last, error: editionError } = await db().from("event_editions").select("edition_number").order("edition_number", { ascending: false }).limit(1).maybeSingle();
+    if (editionError) fail(editionError.message);
     const n = (last?.edition_number ?? 0) + 1;
     const { data: ed, error } = await db().from("event_editions").insert({ event_id: ev!.id, edition_number: n, code: `INF${n}`, title: d.title, subtitle: d.subtitle || null,
       starts_at: istToIso(d.starts_at), venue_name: d.venue_name || null, venue_city: d.venue_city || null, capacity: d.capacity, status: "draft", registration_open: false }).select("id").single();
     if (error) fail(error.message);
-    const { data: methods } = await db().from("payment_methods").select("code");
-    await db().from("payment_settings").insert((methods ?? []).map((m) => ({ edition_id: ed!.id, method_code: m.code, enabled: false, fee_amount: 0 })));
+    const { data: methods, error: methodsError } = await db().from("payment_methods").select("code");
+    if (methodsError) fail(methodsError.message);
+    const { error: settingsError } = await db().from("payment_settings").insert((methods ?? []).map((m) => ({ edition_id: ed!.id, method_code: m.code, enabled: false, fee_amount: 0 })));
+    if (settingsError) fail(settingsError.message);
     await audit(a.adminId, "edition.created", "edition", ed!.id, null, { code: `INF${n}`, title: d.title });
   });
 }

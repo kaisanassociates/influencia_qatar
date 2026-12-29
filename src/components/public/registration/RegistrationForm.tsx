@@ -8,8 +8,10 @@ import { Field, inputCls } from "./Field";
 import { PaymentPanel } from "./PaymentPanel";
 
 const MESSAGES: Record<string, string> = {
+  event_ended: "This edition has concluded, so registration is closed.",
   registration_closed: "Registration is currently closed.",
   deadline_passed: "The registration deadline has passed.",
+  legal_pages_required: "Registration is unavailable until the Privacy Policy and Terms are published.",
   duplicate_registration: "This email is already registered for this edition. Use Registration Status to check it.",
   invalid_referral_code: "That referral code is not valid for this edition.",
   referral_code_exhausted: "That referral code has reached its use limit.",

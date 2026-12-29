@@ -1,6 +1,12 @@
 -- Run after migrations + seed on a scratch DB.
 \set ON_ERROR_STOP off
-update event_editions set capacity = 5 where code='INF3';
+update event_editions set capacity = 5, status = 'active', registration_open = true,
+  starts_at = now() - interval '1 hour', ends_at = now() + interval '1 day', registration_deadline = null
+where code='INF3';
+insert into content_pages (slug, title, body, status)
+values ('privacy', 'Privacy Policy', repeat('x', 201), 'published'),
+       ('terms', 'Terms', repeat('x', 201), 'published')
+on conflict (slug) do update set body = excluded.body, status = excluded.status;
 update payment_settings set enabled=true, fee_amount=1000, config='{"upi_id":"test@upi"}'
  where method_code='upi' and edition_id=(select id from event_editions where code='INF3');
 update payment_settings set enabled=false, fee_amount=1000

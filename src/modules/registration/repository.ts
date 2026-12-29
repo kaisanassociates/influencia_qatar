@@ -7,13 +7,21 @@ export const supabaseRegistrationRepository: RegistrationRepository = {
   async getAvailability(code): Promise<Availability | null> {
     const db = createAdminClient();
     const { data: ed, error } = await db.from("event_editions")
-      .select("id, capacity, waitlist_enabled, registration_open, registration_deadline").eq("code", code).maybeSingle();
+      .select("id, starts_at, ends_at, capacity, waitlist_enabled, registration_open, registration_deadline").eq("code", code).maybeSingle();
     if (error) throw error;
     if (!ed) return null;
-    const { count, error: e2 } = await db.from("registrations").select("id", { count: "exact", head: true })
-      .eq("edition_id", ed.id).eq("status", "confirmed");
-    if (e2) throw e2;
-    return { registrationOpen: ed.registration_open, confirmed: count ?? 0, capacity: ed.capacity, waitlistEnabled: ed.waitlist_enabled, deadline: ed.registration_deadline };
+    const [{ count, error: countError }, { data: pages, error: pagesError }] = await Promise.all([
+      db.from("registrations").select("id", { count: "exact", head: true }).eq("edition_id", ed.id).eq("status", "confirmed"),
+      db.from("content_pages").select("slug,body,status").in("slug", ["privacy", "terms"]),
+    ]);
+    if (countError) throw countError;
+    if (pagesError) throw pagesError;
+    const ready = new Set((pages ?? []).filter((page) => page.status === "published" && page.body.trim().length > 200).map((page) => page.slug));
+    return {
+      registrationOpen: ed.registration_open, startsAt: ed.starts_at, endsAt: ed.ends_at, confirmed: count ?? 0,
+      capacity: ed.capacity, waitlistEnabled: ed.waitlist_enabled, deadline: ed.registration_deadline,
+      legalReady: ready.has("privacy") && ready.has("terms"),
+    };
   },
 
   async register(code, data) {

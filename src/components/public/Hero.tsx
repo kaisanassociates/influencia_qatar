@@ -8,7 +8,8 @@ import { Countdown } from "@/components/motion/Countdown";
 import { ImageReveal } from "@/components/motion/ImageReveal";
 import { Reveal } from "@/components/motion/Reveal";
 import { ButtonLink } from "./Button";
-import { getBranding } from "@/modules/content/queries";
+import { RegistrationGate } from "./RegistrationGate";
+import { getBranding, getRegistrationLegalReady } from "@/modules/content/queries";
 import { mediaUrl } from "@/modules/content/media";
 
 /** Optional official cut-out. Drop the file in public/brand/speaker/; no placeholder person is ever generated. */
@@ -23,6 +24,11 @@ export async function Hero() {
   const edition = await getActiveEdition();
   // Admin-uploaded portrait wins; the file in public/brand/speaker/ is the fallback.
   const b = await getBranding();
+  const legalReady = await getRegistrationLegalReady();
+  const registrationInput = {
+    registrationOpen: edition.registrationOpen, startsAt: edition.startsAtIso, endsAt: edition.endsAtIso,
+    deadline: edition.registrationDeadlineIso, legalReady,
+  };
   const uploaded = mediaUrl(b.speaker_path);
   const photo = uploaded ?? speakerSrc();
   const circle = !!uploaded && b.speaker_style === "circle";
@@ -46,7 +52,9 @@ export async function Hero() {
             <p className="mt-3 max-w-lg text-base leading-relaxed text-charcoal/70 sm:text-lg">{edition.duration} with {edition.speaker}</p>
           </Reveal>
           <div className="mt-7 flex flex-wrap items-center gap-3">
-            <ButtonLink href="/register" variant="home">Reserve your seat</ButtonLink>
+            <RegistrationGate input={registrationInput} compact>
+              <ButtonLink href="/register" variant="home">Reserve your seat</ButtonLink>
+            </RegistrationGate>
             <Link href="/programme" className="inline-flex items-center gap-2 rounded-lg border border-crimson/20 px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-charcoal transition hover:bg-warm">
               Explore the programme <span aria-hidden className="text-crimson">→</span>
             </Link>

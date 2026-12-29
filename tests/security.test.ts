@@ -34,7 +34,7 @@ function walk(dir: string): string[] {
 }
 const files = walk(SRC);
 const read = (f: string) => fs.readFileSync(f, "utf8");
-const rel = (f: string) => path.relative(SRC, f);
+const rel = (f: string) => path.relative(SRC, f).split(path.sep).join("/");
 
 describe("server action authorization guard", () => {
   // Public (participant-facing) actions are authenticated by reference+contact and rate limited instead of by admin login.
