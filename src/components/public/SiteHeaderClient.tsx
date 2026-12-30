@@ -20,6 +20,7 @@ export function SiteHeaderClient({ nav, editions, selectedEditionSlug, registerH
   const navRef = useRef<HTMLElement>(null);
   const home = variant === "home";
   const showEditionSelect = editions.length > 1;
+  const homeHref = selectedEditionSlug ? `/${encodeURIComponent(selectedEditionSlug)}` : "/";
   const changeEdition = (value: string) => { if (value) router.push(`/${encodeURIComponent(value)}`); };
   const editionSelect = (id: string, className: string) => <div><label className="sr-only" htmlFor={id}>Choose an event</label>
     <select id={id} aria-label="Choose an event" value={selectedEditionSlug ?? ""} onChange={(event) => changeEdition(event.target.value)} className={className}>
@@ -41,7 +42,7 @@ export function SiteHeaderClient({ nav, editions, selectedEditionSlug, registerH
       ? "fixed left-1/2 top-4 z-50 w-[calc(100%-2rem)] max-w-6xl -translate-x-1/2 rounded-xl border border-rose-200/90 bg-white/80 text-charcoal shadow-[0_8px_30px_rgba(43,10,16,0.1)] backdrop-blur-xl"
       : "fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-maroon-deep/75 text-white shadow-[0_8px_30px_rgba(22,5,12,0.12)] backdrop-blur-xl"}>
       <div className={`mx-auto flex max-w-7xl items-center justify-between ${home ? "px-3 py-2" : "px-5 py-4"}`}>
-        <Link href="/" className={`inline-flex items-center gap-3 font-display text-2xl uppercase tracking-wide ${home ? "text-crimson" : "text-white"}`} onClick={() => setOpen(false)} aria-label="Influencia home">
+        <Link href={homeHref} className={`inline-flex items-center gap-3 font-display text-2xl uppercase tracking-wide ${home ? "text-crimson" : "text-white"}`} onClick={() => setOpen(false)} aria-label="Influencia home">
           {logo ? <Image src={logo} alt={logoAlt ?? "Influencia"} width={200} height={48} loading="eager" className="h-10 w-auto max-w-[11rem] object-contain" /> : "Influencia"}
         </Link>
         <nav aria-label="Primary" className={`hidden items-center gap-6 text-sm lg:flex ${home ? "text-charcoal/75" : "text-white/85"}`}>
