@@ -15,8 +15,20 @@ describe("video embedding", () => {
     expect(parseVideoUrl("https://vimeo.com/123456789")).toMatchObject({ source: "vimeo", id: "123456789" });
     expect(parseVideoUrl("https://player.vimeo.com/video/123456789")?.embedUrl).toContain("player.vimeo.com/video/123456789");
   });
+  it("parses public Instagram posts and reels", () => {
+    expect(parseVideoUrl("https://www.instagram.com/reel/ABCde_12345/?igsh=share"))
+      .toMatchObject({ source: "instagram", watchUrl: "https://www.instagram.com/reel/ABCde_12345/", embedUrl: "https://www.instagram.com/reel/ABCde_12345/embed/" });
+    expect(parseVideoUrl("https://instagram.com/p/ABCde_12345/")?.source).toBe("instagram");
+  });
+  it("parses public Facebook video links into the official video plugin", () => {
+    const fb = parseVideoUrl("https://www.facebook.com/watch/?v=123456789");
+    expect(fb?.source).toBe("facebook");
+    expect(fb?.embedUrl).toContain("facebook.com/plugins/video.php?href=");
+    expect(parseVideoUrl("https://www.facebook.com/reel/123456789012345/")?.source).toBe("facebook");
+    expect(parseVideoUrl("https://fb.watch/abcde12345/")?.source).toBe("facebook");
+  });
   it("rejects other hosts, lookalikes, bad ids and non-http schemes", () => {
-    for (const u of ["https://evil.com/watch?v=dQw4w9WgXcQ", "https://youtube.com.evil.com/watch?v=dQw4w9WgXcQ", "https://youtube.com/watch?v=short", "javascript:alert(1)", "not a url", "https://vimeo.com/abc", "ftp://youtu.be/dQw4w9WgXcQ"])
+    for (const u of ["https://evil.com/watch?v=dQw4w9WgXcQ", "https://youtube.com.evil.com/watch?v=dQw4w9WgXcQ", "https://youtube.com/watch?v=short", "javascript:alert(1)", "not a url", "https://vimeo.com/abc", "ftp://youtu.be/dQw4w9WgXcQ", "https://instagram.com.evil.com/reel/ABCde_12345/", "https://facebook.com.evil.com/reel/123456789012345/", "https://instagram.com/not-a-video/", "https://facebook.com/profile.php?id=123"])
       expect(parseVideoUrl(u)).toBeNull();
   });
 });
@@ -63,9 +75,11 @@ describe("links and sections", () => {
 });
 
 describe("content schemas", () => {
-  it("video: link requires a valid YouTube/Vimeo URL; upload requires a stored file", () => {
+  it("video: link requires a supported provider URL; upload requires a stored file", () => {
     const b = { title: "Promo", source: "link", status: "published" };
     expect(videoSchema.safeParse({ ...b, url: "https://youtu.be/dQw4w9WgXcQ" }).success).toBe(true);
+    expect(videoSchema.safeParse({ ...b, url: "https://www.instagram.com/reel/ABCde_12345/" }).success).toBe(true);
+    expect(videoSchema.safeParse({ ...b, url: "https://www.facebook.com/watch/?v=123456789" }).success).toBe(true);
     expect(videoSchema.safeParse({ ...b, url: "https://evil.com/x" }).success).toBe(false);
     expect(videoSchema.safeParse({ ...b, source: "upload" }).success).toBe(false);
     expect(videoSchema.safeParse({ ...b, source: "upload", storage_path: "videos/3f2a9c1e-5b7d-4e8a-9c3f-1a2b3c4d5e6f.mp4" }).success).toBe(true);
