@@ -6,10 +6,10 @@ import { Scanner } from "@/components/admin/Scanner";
 import { btn, btnGhost, btnGhost as g, Card, EditionSwitcher, field, Flash, PageTitle, Stat, Td, Th, when, type SP } from "@/components/admin/ui";
 
 export default async function Page({ searchParams }: { searchParams: SP }) {
-  await requirePageAccess("attendance.manage");
   const sp = await searchParams; const { edition, all } = await resolveEdition(sp.edition);
+  await requirePageAccess("attendance.manage", edition?.id);
   if (!edition) return <p>No edition.</p>;
-  const [d, rows] = await Promise.all([dashboard(edition), searchConfirmed(edition.id, sp.q ?? "")]);
+  const [d, rows] = await Promise.all([dashboard(edition, false), searchConfirmed(edition.id, sp.q ?? "")]);
   const back = `/admin/attendance?edition=${edition.code}${sp.q ? `&q=${encodeURIComponent(sp.q)}` : ""}`; void g;
   return (
     <>

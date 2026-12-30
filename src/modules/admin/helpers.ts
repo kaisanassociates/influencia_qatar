@@ -21,8 +21,10 @@ export const errMsg = (e: unknown) => {
   if (e instanceof ForbiddenError || e instanceof PermissionError) return "You don’t have permission for that action.";
   const m = e instanceof Error ? e.message : "";
   const known: Record<string, string> = {
-    capacity_reached: "Capacity reached — enable the waiting list or raise capacity.", invalid_state: "That isn’t allowed in the current state.",
-    reason_required: "A reason is required.", invalid_amount: "Invalid amount.", payment_not_verified: "No verified payment — verify the payment first (super admin may override).",
+    capacity_reached: "Capacity reached — enable the waiting list or raise capacity.", balance_due: "The full agreed amount must be received before approval.", invalid_state: "That isn’t allowed in the current state.",
+    reason_required: "A reason is required.", invalid_amount: "Invalid amount.", payment_not_verified: "No verified payment — verify the payment first (super admin may override only when no agreed balance is set).",
+    balance_total_locked: "The agreed total and currency cannot change after the first advance.", payment_in_progress: "A payment is already in progress; finish or resolve it before recording an advance.",
+    edition_assignment_required: "Assign at least one edition to each registration or finance administrator.", invalid_edition_assignment: "One or more selected editions are invalid.",
     invalid_input: "Please check the form: some values are missing or invalid.", slug_taken: "That URL slug is already used.", invalid_video_url: "Enter a valid video link from YouTube, Vimeo, Instagram, or Facebook.",
     invalid_media: "That file isn’t allowed (type or size).", duplicate_key: "That already exists.",
     edition_not_found: "That edition no longer matches this page. Reload and select it again.",

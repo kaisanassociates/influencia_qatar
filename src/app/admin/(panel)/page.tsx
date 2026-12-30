@@ -13,9 +13,10 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   enforceMfa(a);
   const { edition, all } = await resolveEdition(sp.edition);
   if (!edition) return <p>No edition exists yet. Create one in the database (see README).</p>;
-  const [d, formConfig] = await Promise.all([dashboard(edition), adminRegistrationForm()]);
   const finance = can(a.role, "payments.read");
-  const categoryLabels = new Map((formConfig.fields.find((item) => item.key === "category")?.options ?? []).map((item) => [item.value, item.label]));
+  const registrations = can(a.role, "reports.registration");
+  const [d, formConfig] = await Promise.all([dashboard(edition, finance, registrations), registrations ? adminRegistrationForm() : Promise.resolve(null)]);
+  const categoryLabels = new Map((formConfig?.fields.find((item) => item.key === "category")?.options ?? []).map((item) => [item.value, item.label]));
   const label = (v: string) => v === "unassigned" ? "Uncategorized" : categoryLabels.get(v) ?? v;
   const readiness = a.role === "super_admin" ? await loadReadiness(edition.id) : null;
   const max = Math.max(1, ...Object.values(d.reg.byCategory));
@@ -36,21 +37,24 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         </Card>
       )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Registrations" value={d.reg.total} />
-        <Stat label="Confirmed" value={d.reg.confirmed} hint={`Capacity ${edition.capacity}`} />
-        <Stat label="Pending" value={d.reg.pending} hint="Not counted as seats" />
-        <Stat label="Available seats" value={d.reg.availableSeats} />
+        {registrations && <>
+          <Stat label="Registrations" value={d.reg.total} />
+          <Stat label="Confirmed" value={d.reg.confirmed} hint={`Capacity ${edition.capacity}`} />
+          <Stat label="Pending" value={d.reg.pending} hint="Applications awaiting a decision" />
+          <Stat label="Seats held" value={d.reg.held} hint="Advance received; balance may remain" />
+          <Stat label="Available seats" value={d.reg.availableSeats} />
+          <Stat label="Checked in" value={d.reg.checkedIn} hint={`${d.reg.attendanceRate}% of confirmed`} />
+          <Stat label="Waitlisted" value={d.reg.byStatus.waitlisted ?? 0} />
+        </>}
         {finance && <Stat label="Awaiting verification" value={d.pay.awaitingVerification} />}
         {finance && <Stat label="Verified collection (net)" value={Object.keys(d.pay.net).length ? Object.entries(d.pay.net).map(([c, v]) => money(v, c)).join(" · ") : "₹0"} hint="After recorded refunds" />}
-        <Stat label="Checked in" value={d.reg.checkedIn} hint={`${d.reg.attendanceRate}% of confirmed`} />
-        <Stat label="Waitlisted" value={d.reg.byStatus.waitlisted ?? 0} />
       </div>
-      <Card title="Participant categories" className="mt-6">
+      {registrations && <Card title="Participant categories" className="mt-6">
         {Object.keys(d.reg.byCategory).length === 0 ? <p className="text-sm text-charcoal/60">No registrations yet.</p> :
           <ul className="space-y-2">{Object.entries(d.reg.byCategory).sort((x, y) => y[1] - x[1]).map(([k, v]) => (
             <li key={k} className="grid grid-cols-[11rem_1fr_2.5rem] items-center gap-3 text-sm"><span>{label(k)}</span>
               <span className="h-3 rounded-full bg-crimson/10"><span className="block h-3 rounded-full bg-crimson" style={{ width: `${(v / max) * 100}%` }} /></span><span className="text-right">{v}</span></li>))}</ul>}
-      </Card>
+      </Card>}
     </>
   );
 }

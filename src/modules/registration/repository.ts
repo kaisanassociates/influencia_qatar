@@ -10,15 +10,17 @@ export const supabaseRegistrationRepository: RegistrationRepository = {
       .select("id, starts_at, ends_at, capacity, waitlist_enabled, registration_open, registration_deadline").eq("code", code).maybeSingle();
     if (error) throw error;
     if (!ed) return null;
-    const [{ count, error: countError }, { data: pages, error: pagesError }] = await Promise.all([
+    const [{ count: confirmed, error: confirmedError }, { count: held, error: heldError }, { data: pages, error: pagesError }] = await Promise.all([
       db.from("registrations").select("id", { count: "exact", head: true }).eq("edition_id", ed.id).eq("status", "confirmed"),
+      db.from("registrations").select("id", { count: "exact", head: true }).eq("edition_id", ed.id).eq("seat_held", true).neq("status", "confirmed"),
       db.from("content_pages").select("slug,body,status").in("slug", ["privacy", "terms"]),
     ]);
-    if (countError) throw countError;
+    if (confirmedError) throw confirmedError;
+    if (heldError) throw heldError;
     if (pagesError) throw pagesError;
     const ready = new Set((pages ?? []).filter((page) => page.status === "published" && page.body.trim().length > 200).map((page) => page.slug));
     return {
-      registrationOpen: ed.registration_open, startsAt: ed.starts_at, endsAt: ed.ends_at, confirmed: count ?? 0,
+      registrationOpen: ed.registration_open, startsAt: ed.starts_at, endsAt: ed.ends_at, confirmed: confirmed ?? 0, held: held ?? 0,
       capacity: ed.capacity, waitlistEnabled: ed.waitlist_enabled, deadline: ed.registration_deadline,
       legalReady: ready.has("privacy") && ready.has("terms"),
     };

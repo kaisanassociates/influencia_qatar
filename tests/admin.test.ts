@@ -19,6 +19,10 @@ describe("dashboard stats", () => {
     expect(summarizeRegistrations(rows, 1).availableSeats).toBe(0);
     expect(summarizeRegistrations([], 200).attendanceRate).toBe(0);
   });
+  it("counts a pending advance hold against capacity without calling it confirmed", () => {
+    const s = summarizeRegistrations([{ status: "payment_pending", category: "student", seat_held: true }], 2);
+    expect(s).toMatchObject({ confirmed: 0, held: 1, availableSeats: 1 });
+  });
   it("collection = verified less refunds, per currency; counts awaiting verification", () => {
     const p = summarizePayments([
       { status: "verified", amount: 1000, refunded: 0, currency: "INR" },
@@ -66,10 +70,12 @@ describe("settings validation", () => {
     expect(paymentSettingsSchema.safeParse({ ...base, fee_amount: "-5" }).success).toBe(false);
   });
   it("admin user: requires a strong-enough password and valid role", () => {
-    const base = { email: "A@x.com", display_name: "Ann", role: "finance_admin", password: "correct-horse-battery" };
+    const base = { email: "A@x.com", display_name: "Ann", role: "finance_admin", password: "correct-horse-battery", edition_ids: ["00000000-0000-4000-8000-000000000000"] };
     expect(adminUserSchema.parse(base).email).toBe("a@x.com");
     expect(adminUserSchema.safeParse({ ...base, password: "short" }).success).toBe(false);
     expect(adminUserSchema.safeParse({ ...base, role: "root" }).success).toBe(false);
+    expect(adminUserSchema.safeParse({ ...base, edition_ids: [] }).success).toBe(false);
+    expect(adminUserSchema.safeParse({ ...base, role: "super_admin", edition_ids: [] }).success).toBe(true);
   });
   it("referral codes require a safe code, positive offer and finite use count", () => {
     const base = { edition_id: "00000000-0000-4000-8000-000000000000", code: "friends-27", offer_amount: "100", max_uses: "5", remark: " Partner offer " };

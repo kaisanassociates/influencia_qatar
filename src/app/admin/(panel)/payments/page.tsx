@@ -6,9 +6,9 @@ import { Badge, btnGhost, EditionSwitcher, money, PageTitle, Td, Th, when, type 
 const FILTERS = [["", "Needs review"], ["verified", "Verified"], ["rejected", "Rejected"], ["pending", "Pending"], ["refunded", "Refunded"], ["partially_refunded", "Part-refunded"]];
 
 export default async function Page({ searchParams }: { searchParams: SP }) {
-  await requirePageAccess("payments.read");
   const sp = await searchParams;
   const { edition, all } = await resolveEdition(sp.edition);
+  await requirePageAccess("payments.read", edition?.id);
   if (!edition) return <p>No edition.</p>;
   const rows = await paymentQueue(edition.id, sp.status);
   return (

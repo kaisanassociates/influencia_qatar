@@ -25,13 +25,14 @@ function TriggerFields({ selected = [] }: { selected?: AutoSendTrigger[] }) {
 }
 
 export default async function Page({ searchParams }: { searchParams: SP }) {
-  const a = await requirePageAccess(["participants.write", "settings.manage"]);
   const sp = await searchParams; const { edition, all } = await resolveEdition(sp.edition);
+  const a = await requirePageAccess(["participants.write", "settings.manage"], edition?.id);
   const db = createAdminClient();
-  const [templates, { data: log }] = await Promise.all([
-    getNotificationTemplates(),
-    db.from("notifications").select("id,channel,template_key,status,error,created_at,registrations(reference)").order("created_at", { ascending: false }).limit(60),
-  ]);
+  let logQuery = db.from("notifications").select("id,channel,template_key,status,error,created_at,registrations(reference,edition_id)")
+    .order("created_at", { ascending: false }).limit(60);
+  if (edition && !can(a.role, "settings.manage")) logQuery = logQuery.eq("registrations.edition_id", edition.id);
+  const [templates, { data: log, error: logError }] = await Promise.all([getNotificationTemplates(), logQuery]);
+  if (logError) throw logError;
   const labels = new Map(templates.map((template) => [template.key, template.label]));
   const configured = emailConfigured();
   return (

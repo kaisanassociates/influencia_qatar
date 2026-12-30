@@ -1,4 +1,4 @@
-export interface RegRow { status: string; category: string | null }
+export interface RegRow { status: string; category: string | null; seat_held?: boolean }
 export interface PayRow { status: string; amount: number; refunded: number; currency: string }
 
 const PENDING = new Set(["submitted", "payment_pending", "proof_submitted", "under_verification"]);
@@ -13,7 +13,8 @@ export function summarizeRegistrations(rows: RegRow[], capacity: number, checked
     if (PENDING.has(r.status)) pending++;
   }
   const confirmed = byStatus.confirmed ?? 0;
-  return { total: rows.length, confirmed, pending, byStatus, byCategory, availableSeats: Math.max(0, capacity - confirmed), checkedIn,
+  const held = rows.filter((r) => r.seat_held && r.status !== "confirmed").length;
+  return { total: rows.length, confirmed, held, pending, byStatus, byCategory, availableSeats: Math.max(0, capacity - confirmed - held), checkedIn,
     attendanceRate: confirmed ? Math.round((checkedIn / confirmed) * 100) : 0 };
 }
 

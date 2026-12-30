@@ -10,8 +10,8 @@ import { btn, btnGhost, Card, EditionSwitcher, field, Flash, PageTitle, Stat, Td
 export const maxDuration = 60;
 
 export default async function Page({ searchParams }: { searchParams: SP }) {
-  await requirePageAccess("certificates.manage");
   const sp = await searchParams; const { edition, all } = await resolveEdition(sp.edition);
+  await requirePageAccess("certificates.manage", edition?.id);
   if (!edition) return <p>No edition.</p>;
   const [tpl, certs, el] = await Promise.all([getTemplate(edition.id), listCertificates(edition.id), eligibleWithoutCertificate(edition.id)]);
   const c = tpl?.config ?? {}; const active = certs.filter((x) => !x.revoked_at); const back = `/admin/certificates?edition=${edition.code}`;

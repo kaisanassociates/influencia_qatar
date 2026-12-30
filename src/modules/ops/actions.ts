@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getAdmin, requirePermission } from "@/lib/auth";
+import { ForbiddenError, getAdmin, requireEditionAccess, requirePermission } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { rateLimitShared } from "@/lib/rate-limit";
 import { audit, run, text } from "@/modules/admin/helpers";
@@ -21,6 +21,7 @@ import { isCustomNotificationKey, TEMPLATE_KEYS } from "@/modules/notifications/
 import { authenticateRegistrant } from "@/modules/registration/service";
 import { supabaseRegistrationRepository } from "@/modules/registration/repository";
 import { certificateForRegistration, renderCertificates } from "@/modules/certificates/service";
+import { certificateEditionId, registrationEditionId } from "@/modules/admin/queries";
 import QRCode from "qrcode";
 
 const db = () => createAdminClient();
@@ -34,6 +35,8 @@ export async function scanCheckIn(editionCode: string, token: string): Promise<C
   const { data: ed, error } = await db().from("event_editions").select("id").eq("code", editionCode).maybeSingle();
   if (error) return { ok: false, error: "unavailable" };
   if (!ed) return { ok: false, error: "not_found" };
+  try { await requireEditionAccess(a, "attendance.manage", ed.id); }
+  catch (e) { if (e instanceof ForbiddenError) return { ok: false, error: "unavailable" }; throw e; }
   const r = await checkInByToken(token, ed.id, a.adminId);
   if (r.ok && r.result === "checked_in") await audit(a.adminId, "attendance.checked_in", "registration", r.reference, null, { method: "qr" });
   return r;
@@ -42,7 +45,9 @@ export async function scanCheckIn(editionCode: string, token: string): Promise<C
 export async function manualCheckIn(fd: FormData) {
   const id = text(fd, "id"); const path = text(fd, "back") || "/admin/attendance";
   await run(path, "Checked in.", async () => {
-    const a = await requirePermission("attendance.manage");
+    const editionId = await registrationEditionId(id);
+    if (!editionId) throw new Error("registration_not_found");
+    const a = await requirePermission("attendance.manage", editionId);
     const r = await checkIn(id, "manual", a.adminId);
     if (!r.ok) fail(r.error === "not_confirmed" ? "invalid_state" : "unavailable");
     if (r.ok && r.result === "already_checked_in") fail("already_checked_in");
@@ -53,7 +58,9 @@ export async function manualCheckIn(fd: FormData) {
 export async function undoCheckIn(fd: FormData) {
   const id = text(fd, "id"); const path = text(fd, "back") || "/admin/attendance";
   await run(path, "Check-in removed (logged).", async () => {
-    const a = await requirePermission("attendance.manage");
+    const editionId = await registrationEditionId(id);
+    if (!editionId) throw new Error("registration_not_found");
+    const a = await requirePermission("attendance.manage", editionId);
     const { error } = await db().rpc("undo_check_in", { p_registration: id, p_actor: a.adminId, p_note: text(fd, "note") });
     if (error) fail(error.message.includes("reason_required") ? "reason_required" : "invalid_state");
   });
@@ -63,7 +70,7 @@ export async function undoCheckIn(fd: FormData) {
 export async function saveCertificateTemplate(fd: FormData) {
   const editionId = text(fd, "editionId"); const code = text(fd, "code"); const path = `/admin/certificates?edition=${code}`;
   await run(path, "Certificate template saved.", async () => {
-    const a = await requirePermission("certificates.manage");
+    const a = await requirePermission("certificates.manage", editionId);
     const p = certificateTemplateSchema.safeParse(Object.fromEntries(fd)); if (!p.success) fail();
     const config = Object.fromEntries(Object.entries(p.data!).filter(([, v]) => v));
     const cur = await getTemplate(editionId);
@@ -77,7 +84,7 @@ export async function saveCertificateTemplate(fd: FormData) {
 export async function issueAllCertificates(fd: FormData) {
   const editionId = text(fd, "editionId"); const code = text(fd, "code"); const path = `/admin/certificates?edition=${code}`;
   await run(path, "Certificates issued.", async () => {
-    const a = await requirePermission("certificates.manage");
+    const a = await requirePermission("certificates.manage", editionId);
     const { eligible } = await eligibleWithoutCertificate(editionId);
     const tpl = await getTemplate(editionId); let n = 0;
     for (const r of eligible) { await issueCertificate(r.id, tpl?.id ?? null, a.adminId); n++; }
@@ -88,8 +95,11 @@ export async function issueAllCertificates(fd: FormData) {
 export async function revokeCertificateAction(fd: FormData) {
   const path = text(fd, "back");
   await run(path, "Certificate revoked.", async () => {
-    const a = await requirePermission("certificates.manage");
-    const { error } = await db().rpc("revoke_certificate", { p_code: text(fd, "code"), p_actor: a.adminId, p_reason: text(fd, "reason") });
+    const code = text(fd, "code");
+    const editionId = await certificateEditionId(code);
+    if (!editionId) throw new Error("invalid_state");
+    const a = await requirePermission("certificates.manage", editionId);
+    const { error } = await db().rpc("revoke_certificate", { p_code: code, p_actor: a.adminId, p_reason: text(fd, "reason") });
     if (error) fail(error.message.includes("reason_required") ? "reason_required" : "invalid_state");
   });
 }
@@ -164,10 +174,10 @@ export async function resetNotificationTemplate(fd: FormData) {
 export async function sendBulk(fd: FormData) {
   const code = text(fd, "code"); const path = `/admin/notifications?edition=${code}`;
   await run(path, "Bulk send finished — see the log below.", async () => {
-    const a = await requirePermission("participants.write");
     const p = bulkSchema.safeParse(Object.fromEntries(fd)); if (!p.success) fail();
     const { data: ed, error: editionError } = await db().from("event_editions").select("id").eq("code", code).single();
     if (editionError) fail(editionError.message);
+    const a = await requirePermission("participants.write", ed!.id);
     const { data: regs, error: registrationsError } = await db().from("registrations").select("id").eq("edition_id", ed!.id).eq("status", "confirmed").limit(1000);
     if (registrationsError) fail(registrationsError.message);
     let sent = 0, failed = 0;
@@ -178,7 +188,9 @@ export async function sendBulk(fd: FormData) {
 export async function resendNotification(fd: FormData) {
   const id = text(fd, "id"); const key = text(fd, "key"); const path = `/admin/participants/${id}`;
   await run(path, "Email sent.", async () => {
-    const a = await requirePermission("participants.write");
+    const editionId = await registrationEditionId(id);
+    if (!editionId) throw new Error("registration_not_found");
+    const a = await requirePermission("participants.write", editionId);
     const parsed = notificationKeySchema.safeParse(key); if (!parsed.success) fail();
     const r = await notify(parsed.data!, id, { reason: text(fd, "reason") });
     if (!r.ok) fail(r.error === "email_not_configured" ? "email_not_configured" : "unavailable");

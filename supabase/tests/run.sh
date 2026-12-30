@@ -5,7 +5,7 @@
 set -u
 cd "$(dirname "$0")/../.."
 fail=0
-for suite in db_smoke payments_smoke ops_smoke rls_matrix; do
+for suite in db_smoke payments_smoke ops_smoke edition_finance_smoke rls_matrix; do
   [ -f "supabase/tests/$suite.sql" ] || continue
   db="influencia_t_$suite"
   dropdb --if-exists "$db" >/dev/null 2>&1; createdb "$db" || exit 2
@@ -24,9 +24,12 @@ SQL
   for f in supabase/migrations/*.sql supabase/seed.sql; do
     psql -q -v ON_ERROR_STOP=1 -d "$db" -f "$f" >/dev/null 2>/tmp/influencia_mig_err.txt || { echo "MIGRATION FAILED: $f"; cat /tmp/influencia_mig_err.txt; fail=1; }
   done
-  out=$(psql -q -d "$db" -f "supabase/tests/$suite.sql" 2>&1)
+  out=$(psql -q -d "$db" -f "supabase/tests/$suite.sql" 2>&1); status=$?
   pass=$(echo "$out" | grep -c "PASS"); bad=$(echo "$out" | grep -c "FAIL")
-  echo "[$suite] PASS=$pass FAIL=$bad"; [ "$bad" -gt 0 ] && { echo "$out" | grep "FAIL"; fail=1; }
+  echo "[$suite] PASS=$pass FAIL=$bad"
+  if [ "$bad" -gt 0 ] || [ "$status" -ne 0 ] || echo "$out" | grep -q "ERROR:"; then
+    echo "$out" | grep -E "FAIL|ERROR:"; fail=1
+  fi
   dropdb "$db" >/dev/null 2>&1
 done
 # remove the stand-in roles only if no database still depends on them

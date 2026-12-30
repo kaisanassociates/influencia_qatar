@@ -5,7 +5,7 @@ import { contacts as fallbackContacts } from "@/modules/events/site-content";
 import { parseStoredContacts, type Contact } from "@/modules/events/contacts";
 import { parseProgramme, type Session } from "@/modules/events/programme";
 import { parseRegistrationFormConfig, type RegistrationFormConfig } from "@/modules/registration/form-config";
-import { getActiveEdition, getActiveEditions, getEditionByCode } from "@/modules/events/active-edition";
+import { getActiveEdition, getEditionByCode } from "@/modules/events/active-edition";
 
 /** Everything public is read with the anonymous client, so RLS (published-only) is the guard, and cached under one tag. */
 export const CONTENT_TAG = "content";
@@ -58,9 +58,16 @@ export interface EditionPublic {
 }
 export async function getPublicEditions(): Promise<EditionPublic[]> {
   "use cache"; cacheTag(CONTENT_TAG); cacheLife("minutes");
-  return (await getActiveEditions()).map((e) => ({
-    id: e.id ?? e.code, code: e.code, edition_number: e.editionNumber, title: e.publicName, subtitle: e.tagline,
-    starts_at: e.startsAtIso, ends_at: e.endsAtIso, venue_name: e.venue, venue_city: e.city, status: e.status ?? "upcoming",
+  const { data, error } = await createPublicClient().from("event_editions")
+    .select("id,code,edition_number,title,subtitle,starts_at,ends_at,venue_name,venue_city,status,public_name")
+    .eq("public_active", true).in("status", ["upcoming", "active", "completed"])
+    .order("edition_number", { ascending: false });
+  if (error) return [];
+  return (data ?? []).map((edition) => ({
+    id: edition.id, code: edition.code, edition_number: edition.edition_number,
+    title: edition.public_name?.trim() || edition.title?.trim() || `Edition ${edition.edition_number}`, subtitle: edition.subtitle,
+    starts_at: edition.starts_at, ends_at: edition.ends_at, venue_name: edition.venue_name,
+    venue_city: edition.venue_city, status: edition.status,
   }));
 }
 

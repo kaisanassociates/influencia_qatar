@@ -11,8 +11,8 @@ import { getAdmin, requirePermission } from "@/lib/auth";
 import { supabasePaymentRepository as payRepo } from "@/modules/payments/repository";
 import { adminRecordRefund, adminRejectPayment, adminStartReview, adminVerifyPayment } from "@/modules/payments/service";
 import { normalizePhone } from "@/modules/registration/schemas";
-import { adminUserSchema, editionPublicSettingsSchema, editionSettingsSchema, editionSiteConfigSchema, istToIso, participantEditSchema, paymentSettingsSchema, referralCodeSchema, registrationReferenceSettingsSchema } from "./schemas";
-import { proofSignedUrl } from "./queries";
+import { adminAccessScopeSchema, adminUserSchema, editionPublicSettingsSchema, editionSettingsSchema, editionSiteConfigSchema, istToIso, participantEditSchema, paymentSettingsSchema, referralCodeSchema, registrationAdvanceSchema, registrationReferenceSettingsSchema } from "./schemas";
+import { paymentEditionId, proofEditionId, proofSignedUrl, registrationEditionId } from "./queries";
 import { createHash } from "node:crypto";
 import { legalPagesState } from "./readiness";
 import { legalReady } from "./readiness-checks";
@@ -49,11 +49,15 @@ export async function signOut() { const supabase = await createClient(); await s
 export async function approveRegistration(fd: FormData) {
   const id = text(fd, "id"); const path = `/admin/participants/${id}`;
   await run(path, "Registration processed.", async () => {
-    const a = await requirePermission("registrations.review");
+    const editionId = await registrationEditionId(id);
+    if (!editionId) throw new Error("registration_not_found");
+    const a = await requirePermission("registrations.review", editionId);
     const { data: pays } = await db().from("payments").select("status").eq("registration_id", id);
     const verified = (pays ?? []).some((p: { status: string }) => p.status === "verified");
+    const finance = await payRepo.getRegistrationFinance(id);
+    if (finance && finance.balanceDue > 0) throw new Error("balance_due");
     const override = text(fd, "override") === "on" && a.role === "super_admin";
-    if (!verified && !override) throw new Error("payment_not_verified");
+    if (!finance && !verified && !override) throw new Error("payment_not_verified");
     const { data, error } = await db().rpc("confirm_registration", { p_registration: id, p_actor: a.adminId });
     if (error) throw new Error(error.message);
     await audit(a.adminId, override && !verified ? "registration.approved_override" : "registration.approved", "registration", id, null, { result: data });
@@ -66,7 +70,9 @@ export async function approveRegistration(fd: FormData) {
 export async function changeRegistrationStatus(fd: FormData) {
   const id = text(fd, "id"); const status = text(fd, "status"); const path = `/admin/participants/${id}`;
   await run(path, "Status updated.", async () => {
-    const a = await requirePermission("registrations.review");
+    const editionId = await registrationEditionId(id);
+    if (!editionId) throw new Error("registration_not_found");
+    const a = await requirePermission("registrations.review", editionId);
     if (!["rejected", "cancelled", "waitlisted"].includes(status)) throw new Error("invalid_state");
     const { error } = await db().rpc("set_registration_status", { p_registration: id, p_status: status, p_actor: a.adminId, p_note: text(fd, "note") });
     if (error) throw new Error(error.message);
@@ -77,7 +83,9 @@ export async function changeRegistrationStatus(fd: FormData) {
 export async function updateParticipant(fd: FormData) {
   const regId = text(fd, "regId"); const pid = text(fd, "participantId"); const path = `/admin/participants/${regId}`;
   await run(path, "Participant updated.", async () => {
-    const a = await requirePermission("participants.write");
+    const editionId = await registrationEditionId(regId);
+    if (!editionId) throw new Error("registration_not_found");
+    const a = await requirePermission("participants.write", editionId);
     const p = participantEditSchema.safeParse(Object.fromEntries(fd));
     const mobile = p.success && p.data.mobile ? normalizePhone(p.data.mobile) : null;
     const wa = p.success && p.data.whatsapp ? normalizePhone(p.data.whatsapp) : null;
@@ -139,12 +147,19 @@ export async function retryPurgedProofCleanup() {
 const actor = (a: { adminId: string; role: import("@/lib/rbac").Role }) => ({ id: a.adminId, role: a.role });
 export async function reviewPayment(fd: FormData) {
   const path = text(fd, "back"); const id = text(fd, "paymentId");
-  await run(path, "Review started.", async () => { const a = await requirePermission("payments.verify"); await adminStartReview(actor(a), id, payRepo); });
+  await run(path, "Review started.", async () => {
+    const editionId = await paymentEditionId(id);
+    if (!editionId) throw new Error("invalid_payment");
+    const a = await requirePermission("payments.verify", editionId);
+    await adminStartReview(actor(a), id, payRepo);
+  });
 }
 export async function verifyPayment(fd: FormData) {
   const path = text(fd, "back"); const id = text(fd, "paymentId");
   await run(path, "Payment verified.", async () => {
-    const a = await requirePermission("payments.verify");
+    const editionId = await paymentEditionId(id);
+    if (!editionId) throw new Error("invalid_payment");
+    const a = await requirePermission("payments.verify", editionId);
     await adminVerifyPayment(actor(a), id, payRepo);
     const regId = await registrationIdForPayment(id);
     if (regId) await notifyAutoSend("payment_verified", regId);
@@ -153,24 +168,51 @@ export async function verifyPayment(fd: FormData) {
 export async function rejectPayment(fd: FormData) {
   const path = text(fd, "back"); const id = text(fd, "paymentId");
   await run(path, "Payment rejected.", async () => {
-    const a = await requirePermission("payments.verify"); await adminRejectPayment(actor(a), id, text(fd, "reason"), payRepo);
+    const editionId = await paymentEditionId(id);
+    if (!editionId) throw new Error("invalid_payment");
+    const a = await requirePermission("payments.verify", editionId); await adminRejectPayment(actor(a), id, text(fd, "reason"), payRepo);
     const regId = await registrationIdForPayment(id); if (regId) await notify("payment_rejected", regId, { reason: text(fd, "reason") });
   });
 }
 export async function refundPayment(fd: FormData) {
   const path = text(fd, "back"); const id = text(fd, "paymentId");
   await run(path, "Refund recorded.", async () => {
-    const a = await requirePermission("payments.refund");
+    const editionId = await paymentEditionId(id);
+    if (!editionId) throw new Error("invalid_payment");
+    const a = await requirePermission("payments.refund", editionId);
     const amount = Number(text(fd, "amount")); if (!(amount > 0)) throw new Error("invalid_amount");
     await adminRecordRefund(actor(a), id, amount, text(fd, "reason").trim() || "Refund", payRepo);
   });
 }
 /** Short-lived (60 s) signed link; permission-checked and audited each time. */
 export async function openProof(proofId: string): Promise<string | null> {
-  const a = await requirePermission("payments.read");
+  const editionId = await proofEditionId(proofId);
+  if (!editionId) throw new Error("invalid_payment");
+  const a = await requirePermission("payments.read", editionId);
   const url = await proofSignedUrl(proofId);
   if (url) await audit(a.adminId, "payment.proof_viewed", "payment_proof", proofId);
   return url;
+}
+
+export async function recordRegistrationAdvance(fd: FormData) {
+  const id = text(fd, "id"); const path = `/admin/participants/${id}`;
+  await run(path, "Advance receipt recorded and seat reserved.", async () => {
+    const parsed = registrationAdvanceSchema.safeParse(Object.fromEntries(fd));
+    if (!parsed.success) throw new Error("invalid_input");
+    const editionId = await registrationEditionId(id);
+    if (!editionId) throw new Error("registration_not_found");
+    const a = await requirePermission("payments.verify", editionId);
+    const { data, error } = await db().rpc("record_registration_advance", {
+      p_registration: id, p_total: parsed.data.agreed_total, p_amount: parsed.data.amount,
+      p_currency: parsed.data.currency, p_transaction_ref: parsed.data.transaction_ref || null,
+      p_note: parsed.data.note || null, p_actor: a.adminId,
+    });
+    if (error) throw new Error(error.message);
+    await audit(a.adminId, "registration.advance_recorded", "registration", id, null, {
+      amount: parsed.data.amount, agreed_total: parsed.data.agreed_total, currency: parsed.data.currency,
+      balance_due: Number(data), transaction_ref: parsed.data.transaction_ref || null,
+    });
+  });
 }
 
 // ---------- settings ----------
@@ -328,26 +370,48 @@ export async function createReferralCode(fd: FormData) {
 export async function createAdminUser(fd: FormData) {
   await run("/admin/admins", "Administrator created. Share the temporary password securely.", async () => {
     const a = await requirePermission("admins.manage");
-    const p = adminUserSchema.safeParse(Object.fromEntries(fd));
+    const p = adminUserSchema.safeParse({ ...Object.fromEntries(fd), edition_ids: fd.getAll("edition_ids") });
     if (!p.success) throw new Error("invalid_input");
     const { data, error } = await db().auth.admin.createUser({ email: p.data.email, password: p.data.password, email_confirm: true });
     if (error || !data.user) throw new Error(error?.message ?? "create_failed");
-    const { error: e2 } = await db().from("admin_users").insert({ auth_user_id: data.user.id, role_code: p.data.role, display_name: p.data.display_name });
-    if (e2) { await db().auth.admin.deleteUser(data.user.id); throw new Error(e2.message); }
+    const { data: admin, error: adminError } = await db().from("admin_users")
+      .insert({ auth_user_id: data.user.id, role_code: p.data.role, display_name: p.data.display_name }).select("id").single();
+    if (adminError || !admin) {
+      const { error: cleanupError } = await db().auth.admin.deleteUser(data.user.id);
+      if (cleanupError) throw new Error(`create_rollback_failed:${cleanupError.message}`);
+      throw new Error(adminError?.message ?? "create_failed");
+    }
+    const { error: scopeError } = await db().rpc("set_admin_access_scope", {
+      p_admin_id: admin.id, p_role: p.data.role, p_active: true,
+      p_edition_ids: p.data.role === "super_admin" ? [] : p.data.edition_ids,
+    });
+    if (scopeError) {
+      const { error: deleteAdminError } = await db().from("admin_users").delete().eq("id", admin.id);
+      const { error: deleteAuthError } = await db().auth.admin.deleteUser(data.user.id);
+      if (deleteAdminError || deleteAuthError) throw new Error("create_rollback_failed");
+      throw new Error(scopeError.message);
+    }
     await audit(a.adminId, "admin.created", "admin_user", data.user.id, null, { email: p.data.email, role: p.data.role });
   });
 }
 export async function updateAdminUser(fd: FormData) {
   await run("/admin/admins", "Administrator updated.", async () => {
     const a = await requirePermission("admins.manage");
-    const id = text(fd, "id"); const role = text(fd, "role"); const active = text(fd, "active") === "on";
-    if (!["super_admin", "registration_admin", "finance_admin"].includes(role)) throw new Error("invalid_input");
-    const { data: all } = await db().from("admin_users").select("id,role_code,active");
-    const others = (all ?? []).filter((u: { id: string; role_code: string; active: boolean }) => u.id !== id && u.role_code === "super_admin" && u.active);
-    if (others.length === 0 && (role !== "super_admin" || !active)) throw new Error("invalid_state"); // never lock everyone out
-    const { data: before } = await db().from("admin_users").select("role_code,active").eq("id", id).maybeSingle();
-    const { error } = await db().from("admin_users").update({ role_code: role, active }).eq("id", id);
+    const parsed = adminAccessScopeSchema.safeParse({
+      ...Object.fromEntries(fd), id: text(fd, "id"), active: text(fd, "active") === "on",
+      edition_ids: fd.getAll("edition_ids"),
+    });
+    if (!parsed.success) throw new Error("invalid_input");
+    const { data: before, error: beforeError } = await db().from("admin_users").select("role_code,active").eq("id", parsed.data.id).maybeSingle();
+    if (beforeError) throw new Error(beforeError.message);
+    if (!before) throw new Error("admin_not_found");
+    const { error } = await db().rpc("set_admin_access_scope", {
+      p_admin_id: parsed.data.id, p_role: parsed.data.role, p_active: parsed.data.active,
+      p_edition_ids: parsed.data.role === "super_admin" ? [] : parsed.data.edition_ids,
+    });
     if (error) throw new Error(error.message);
-    await audit(a.adminId, "admin.updated", "admin_user", id, before, { role, active });
+    await audit(a.adminId, "admin.updated", "admin_user", parsed.data.id, before, {
+      role: parsed.data.role, active: parsed.data.active, edition_ids: parsed.data.edition_ids,
+    });
   });
 }
