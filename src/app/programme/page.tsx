@@ -1,14 +1,21 @@
 import type { Metadata } from "next";
-import { CmsPage } from "@/components/public/CmsPage";
-import { getActiveEdition } from "@/modules/events/active-edition";
+import { Suspense } from "react";
+import { PageShell } from "@/components/public/PageShell";
+import { getActiveEdition, getEditionByCode } from "@/modules/events/active-edition";
 import { getProgramme } from "@/modules/content/queries";
 
 export const metadata: Metadata = { title: "Programme · Influencia" };
 
-export default async function Page() {
-  const [edition, sessions] = await Promise.all([getActiveEdition(), getProgramme()]);
+export default function Page({ searchParams }: { searchParams: Promise<{ edition?: string }> }) {
+  return <Suspense fallback={<main className="min-h-screen" aria-busy="true" />}><ProgrammePage searchParams={searchParams} /></Suspense>;
+}
+
+async function ProgrammePage({ searchParams }: { searchParams: Promise<{ edition?: string }> }) {
+  const params = await searchParams;
+  const edition = (params.edition ? await getEditionByCode(params.edition) : null) ?? await getActiveEdition();
+  const sessions = await getProgramme(edition.code);
   return (
-    <CmsPage slug="programme" title="Programme" eyebrow={edition.editionLabel}>
+    <PageShell title="Programme" eyebrow={edition.editionLabel} selectedEdition={edition}>
       <p><strong>{edition.tagline}</strong></p>
       <p className="mt-4">{edition.duration} · {edition.weekday}, {edition.dateLabel} · {edition.venue}, {edition.city}</p>
       {sessions ? (
@@ -22,6 +29,6 @@ export default async function Page() {
             </li>))}
         </ol>
       ) : <p className="mt-4 opacity-80">The detailed session schedule will be published by the organizer.</p>}
-    </CmsPage>
+    </PageShell>
   );
 }

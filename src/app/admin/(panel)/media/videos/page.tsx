@@ -2,13 +2,15 @@ import { requirePageAccess } from "@/lib/auth";
 import { adminVideos } from "@/modules/content/admin-queries";
 import { deleteVideo, saveVideo } from "@/modules/content/actions";
 import { UploadField } from "@/components/admin/UploadField";
-import { btn, btnGhost, Card, field, Flash, PageTitle, type SP } from "@/components/admin/ui";
+import { btn, btnGhost, Card, EditionSwitcher, field, Flash, PageTitle, type SP } from "@/components/admin/ui";
+import { resolveEdition } from "@/modules/admin/queries";
 
-type V = { id: string; title: string; description: string | null; source: string; url: string | null; storage_path: string | null; thumbnail_path: string | null; featured: boolean; sort_order: number; status: string; media_categories: { name: string } | null };
+type V = { id: string; edition_id: string | null; title: string; description: string | null; source: string; url: string | null; storage_path: string | null; thumbnail_path: string | null; featured: boolean; sort_order: number; status: string; media_categories: { name: string } | null };
 
-function VideoForm({ v }: { v?: V }) {
+function VideoForm({ v, editionId, code }: { v?: V; editionId: string; code: string }) {
   return (
     <form action={saveVideo} className="grid gap-3 sm:grid-cols-2">
+      <input type="hidden" name="editionId" value={editionId} /><input type="hidden" name="code" value={code} />
       {v && <input type="hidden" name="id" value={v.id} />}
       <label className="text-sm">Title<input name="title" required defaultValue={v?.title} className={`${field} mt-1`} /></label>
       <label className="text-sm">Category<input name="category" defaultValue={v?.media_categories?.name ?? ""} className={`${field} mt-1`} /></label>
@@ -27,15 +29,19 @@ function VideoForm({ v }: { v?: V }) {
 
 export default async function Page({ searchParams }: { searchParams: SP }) {
   await requirePageAccess("media.manage");
-  const sp = await searchParams; const vids = (await adminVideos()) as V[];
+  const sp = await searchParams;
+  const { edition, all } = await resolveEdition(sp.edition);
+  if (!edition) return <p>No edition.</p>;
+  const vids = (await adminVideos(edition.id)) as V[];
   return (
     <>
-      <PageTitle>Videos</PageTitle><Flash ok={sp.ok} err={sp.err} />
-      <Card title="Add video"><VideoForm /></Card>
+      <PageTitle>Videos · {edition.code}</PageTitle><Flash ok={sp.ok} err={sp.err} />
+      <EditionSwitcher all={all} current={edition} base="/admin/media/videos" />
+      <Card title="Add video"><VideoForm editionId={edition.id} code={edition.code} /></Card>
       <div className="mt-6 space-y-3">{vids.map((v) => (
         <Card key={v.id}><details><summary className="flex cursor-pointer flex-wrap items-center gap-3"><strong>{v.title}</strong><span className="text-sm text-charcoal/60">{v.source}{v.featured ? " · featured" : ""}</span>
           <span className={`rounded-full px-2 py-0.5 text-xs ${v.status === "published" ? "bg-emerald-100 text-emerald-800" : "bg-charcoal/10"}`}>{v.status}</span></summary>
-          <div className="mt-4"><VideoForm v={v} /><form action={deleteVideo} className="mt-3"><input type="hidden" name="id" value={v.id} /><button className={btnGhost}>Delete video</button></form></div></details></Card>))}
+          <div className="mt-4"><VideoForm v={v} editionId={edition.id} code={edition.code} /><form action={deleteVideo} className="mt-3"><input type="hidden" name="id" value={v.id} /><input type="hidden" name="editionId" value={edition.id} /><input type="hidden" name="code" value={edition.code} /><button className={btnGhost}>Delete video</button></form></div></details></Card>))}
         {!vids.length && <p className="text-sm text-charcoal/60">No videos yet.</p>}</div>
     </>
   );

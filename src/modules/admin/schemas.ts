@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isValidUpiId } from "@/modules/payments/upi";
 import { clean } from "@/modules/registration/schemas";
+import { isSafeMediaPath } from "@/modules/content/media";
 
 /** datetime-local values are entered in IST (the event timezone). Empty -> null. */
 export function istToIso(v: string | undefined | null): string | null {
@@ -33,6 +34,31 @@ export const editionSettingsSchema = z.object({
   status: z.enum(["draft", "upcoming", "active", "completed", "archived"]),
   whatsapp_group_url: z.string().optional().transform((v) => (v ?? "").trim())
     .refine((v) => v === "" || /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9_-]+/.test(v), "Must be a chat.whatsapp.com invite link"),
+});
+
+export const editionPublicSettingsSchema = z.object({
+  editionId: z.string().uuid(),
+  code: z.string().trim().min(1).max(20),
+  public_name: txt(160).pipe(z.string().min(2)),
+  public_slug: z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers, and single hyphens"),
+  public_order: z.coerce.number().int().min(-10000).max(10000),
+  public_active: check,
+});
+
+const themeColor = z.string().trim().regex(/^#[0-9a-fA-F]{6}$/);
+const brandingAsset = z.string().optional().transform((v) => (v ?? "").trim())
+  .refine((v) => v === "" || (v.startsWith("branding/") && isSafeMediaPath(v)), "Invalid branding asset");
+export const editionSiteConfigSchema = z.object({
+  editionId: z.string().uuid(),
+  code: z.string().trim().min(1).max(20),
+  primary: themeColor, secondary: themeColor, deep: themeColor, surface: themeColor,
+  text: themeColor, accent: themeColor, gradient_start: themeColor, gradient_end: themeColor,
+  pattern_type: z.enum(["none", "dots", "waves", "grid", "flag-edge"]),
+  pattern_color: themeColor,
+  pattern_size: z.coerce.number().int().min(8).max(120),
+  logo_path: brandingAsset, logo_alt: txt(120),
+  speaker_path: brandingAsset, speaker_alt: txt(120), speaker_style: z.enum(["cutout", "circle"]),
+  flag_path: brandingAsset, skyline_path: brandingAsset,
 });
 
 export const paymentSettingsSchema = z.object({

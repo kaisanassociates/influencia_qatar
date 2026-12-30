@@ -27,6 +27,8 @@ export const errMsg = (e: unknown) => {
     invalid_media: "That file isn’t allowed (type or size).", duplicate_key: "That already exists.",
     edition_not_found: "That edition no longer matches this page. Reload and select it again.",
     edition_not_ready: "Set the edition status to Upcoming or Active before featuring it.",
+    edition_not_public: "Enable this event for visitors before setting it as the default.",
+    default_event_must_be_active: "Choose another default event before hiding this one from visitors.",
     legal_pages_required: "Publish the Privacy Policy and Terms pages (Content → Pages) before opening registration.",
     already_checked_in: "Already checked in.", email_not_configured: "Email isn’t configured yet — set EMAIL_PROVIDER_API_KEY and EMAIL_FROM on the server.", not_eligible: "Not eligible under the attendance rule.",
     delete_confirmation_required: "Type DELETE exactly to confirm this irreversible action.",

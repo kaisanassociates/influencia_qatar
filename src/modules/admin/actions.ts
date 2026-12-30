@@ -11,7 +11,7 @@ import { getAdmin, requirePermission } from "@/lib/auth";
 import { supabasePaymentRepository as payRepo } from "@/modules/payments/repository";
 import { adminRecordRefund, adminRejectPayment, adminStartReview, adminVerifyPayment } from "@/modules/payments/service";
 import { normalizePhone } from "@/modules/registration/schemas";
-import { adminUserSchema, editionSettingsSchema, istToIso, participantEditSchema, paymentSettingsSchema, referralCodeSchema, registrationReferenceSettingsSchema } from "./schemas";
+import { adminUserSchema, editionPublicSettingsSchema, editionSettingsSchema, editionSiteConfigSchema, istToIso, participantEditSchema, paymentSettingsSchema, referralCodeSchema, registrationReferenceSettingsSchema } from "./schemas";
 import { proofSignedUrl } from "./queries";
 import { createHash } from "node:crypto";
 import { legalPagesState } from "./readiness";
@@ -197,15 +197,77 @@ export async function setFeaturedEdition(fd: FormData) {
   await run("/admin/settings/editions", "Featured edition changed.", async () => {
     const a = await requirePermission("events.manage");
     const { data: target, error: targetError } = await db().from("event_editions")
-      .select("id,code,title,status").eq("id", id).eq("code", code).maybeSingle();
+      .select("id,code,title,status,public_active").eq("id", id).eq("code", code).maybeSingle();
     if (targetError) throw new Error(targetError.message);
     if (!target) throw new Error("edition_not_found");
+    if (!target.public_active) throw new Error("edition_not_public");
     const { data: current, error: currentError } = await db().from("event_editions")
       .select("id,code,title").eq("is_featured", true).maybeSingle();
     if (currentError) throw new Error(currentError.message);
     const { error } = await db().rpc("set_featured_edition", { p_edition_id: id });
     if (error) throw new Error(error.message);
     await audit(a.adminId, "edition.featured", "edition", id, current, target);
+  });
+}
+export async function saveEditionPublicSettings(fd: FormData) {
+  const code = text(fd, "code");
+  await run("/admin/settings/editions", "Public event settings saved.", async () => {
+    const a = await requirePermission("events.manage");
+    const parsed = editionPublicSettingsSchema.safeParse(Object.fromEntries(fd));
+    if (!parsed.success) throw new Error("invalid_input");
+    const { editionId, ...patch } = parsed.data;
+    const { data: before, error: readError } = await db().from("event_editions")
+      .select("public_name,public_slug,public_order,public_active").eq("id", editionId).eq("code", code).maybeSingle();
+    if (readError) throw new Error(readError.message);
+    if (!before) throw new Error("edition_not_found");
+    if (!patch.public_active && before.public_active) {
+      const { data: current } = await db().from("event_editions").select("id").eq("is_featured", true).maybeSingle();
+      if (current?.id === editionId) throw new Error("default_event_must_be_active");
+    }
+    const { error } = await db().from("event_editions").update(patch).eq("id", editionId).eq("code", code);
+    if (error) throw new Error(error.message);
+    await audit(a.adminId, "edition.public_settings_updated", "edition", editionId, before, patch);
+  });
+}
+export async function saveEditionSiteConfig(fd: FormData) {
+  const code = text(fd, "code");
+  const path = `/admin/settings/edition-site?edition=${encodeURIComponent(code)}`;
+  await run(path, fd.get("publish") === "true" ? "Edition site settings published." : "Draft saved.", async () => {
+    const a = await requirePermission("events.manage");
+    const parsed = editionSiteConfigSchema.safeParse(Object.fromEntries(fd));
+    if (!parsed.success) throw new Error("invalid_input");
+    const d = parsed.data;
+    const { data: target, error: targetError } = await db().from("event_editions")
+      .select("site_config").eq("id", d.editionId).eq("code", d.code).maybeSingle();
+    if (targetError) throw new Error(targetError.message);
+    if (!target) throw new Error("edition_not_found");
+    const { data: draft, error: draftError } = await db().from("event_edition_site_drafts")
+      .select("config").eq("edition_id", d.editionId).maybeSingle();
+    if (draftError) throw new Error(draftError.message);
+    const base = (draft?.config ?? target.site_config ?? {}) as Record<string, unknown>;
+    const oldBranding = typeof base.branding === "object" && base.branding !== null ? base.branding as Record<string, unknown> : {};
+    const next = {
+      ...base,
+      branding: {
+        ...oldBranding, logo_path: d.logo_path, logo_alt: d.logo_alt, speaker_path: d.speaker_path,
+        speaker_alt: d.speaker_alt, speaker_style: d.speaker_style, flag_path: d.flag_path, skyline_path: d.skyline_path,
+      },
+      theme: {
+        primary: d.primary, secondary: d.secondary, deep: d.deep, surface: d.surface, text: d.text,
+        accent: d.accent, gradient_start: d.gradient_start, gradient_end: d.gradient_end,
+      },
+      pattern: { type: d.pattern_type, color: d.pattern_color, size: d.pattern_size },
+    };
+    if (fd.get("publish") === "true") {
+      const { error } = await db().from("event_editions").update({ site_config: next }).eq("id", d.editionId).eq("code", d.code);
+      if (error) throw new Error(error.message);
+      const { error: deleteError } = await db().from("event_edition_site_drafts").delete().eq("edition_id", d.editionId);
+      if (deleteError) throw new Error(deleteError.message);
+    } else {
+      const { error } = await db().from("event_edition_site_drafts").upsert({ edition_id: d.editionId, config: next, updated_at: new Date().toISOString() });
+      if (error) throw new Error(error.message);
+    }
+    await audit(a.adminId, fd.get("publish") === "true" ? "edition.site_config_published" : "edition.site_config_drafted", "edition", d.editionId);
   });
 }
 export async function savePaymentSettings(fd: FormData) {

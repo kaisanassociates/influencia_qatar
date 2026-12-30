@@ -1,7 +1,7 @@
 "use server";
 import { headers } from "next/headers";
 import { rateLimitShared } from "@/lib/rate-limit";
-import { getActiveEdition } from "@/modules/events/active-edition";
+import { getActiveEdition, getEditionByCode } from "@/modules/events/active-edition";
 import { supabaseRegistrationRepository as repo } from "./repository";
 import { notify, notifyAutoSend } from "@/modules/notifications/service";
 import { registrationIdByReference } from "@/modules/notifications/lookup";
@@ -25,11 +25,13 @@ export async function submitRegistration(_prev: RegisterState, formData: FormDat
   // Honeypot: bots fill the hidden field. Never claim success (a real person whose browser autofilled it must not think they registered).
   if (typeof raw.hp_check_7f3a === "string" && raw.hp_check_7f3a.length > 0) return { ok: false, code: "validation" };
   try {
-    const formConfig = await getRegistrationFormConfig();
+    const editionCode = typeof raw.editionCode === "string" ? raw.editionCode : "";
+    const formConfig = await getRegistrationFormConfig(editionCode || undefined);
     for (const field of formConfig.fields) {
       if (field.kind === "checkboxes") raw[field.key] = formData.getAll(field.key).filter((value): value is string => typeof value === "string");
     }
-    const edition = await getActiveEdition();
+    const edition = editionCode ? await getEditionByCode(editionCode) : await getActiveEdition();
+    if (!edition) return { ok: false, code: "edition_not_found" };
     const result = await registerParticipant(edition.code, raw, repo, new Date(), formConfig);
     if (result.ok) {
       const id = await registrationIdByReference(result.reference);

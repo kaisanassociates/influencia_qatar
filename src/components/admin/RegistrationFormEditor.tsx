@@ -34,7 +34,7 @@ function copyField(field: RegistrationFormField): RegistrationFormField {
   return { ...field, ...(field.options ? { options: field.options.map((option) => ({ ...option })) } : {}) };
 }
 
-export function RegistrationFormEditor({ initialConfig }: { initialConfig: RegistrationFormConfig }) {
+export function RegistrationFormEditor({ initialConfig, editionCode }: { initialConfig: RegistrationFormConfig; editionCode?: string }) {
   const [fields, setFields] = useState(() => initialConfig.fields.map(copyField));
   const [questionType, setQuestionType] = useState<RegistrationQuestionType>("short_answer");
   const [builtinKey, setBuiltinKey] = useState("");
@@ -112,6 +112,7 @@ export function RegistrationFormEditor({ initialConfig }: { initialConfig: Regis
 
   return (
     <form action={saveRegistrationForm} className="space-y-5">
+      {editionCode && <input type="hidden" name="editionCode" value={editionCode} />}
       <input type="hidden" name="config" value={JSON.stringify({ fields })} readOnly />
       <Card title="Add a question">
         <p className="mb-4 text-sm text-charcoal/70">Add a built-in registration field again or create a custom question. Answers are saved with the registration and shown in admin and CSV exports.</p>

@@ -5,30 +5,35 @@ import { contacts as fallbackContacts } from "@/modules/events/site-content";
 import { parseStoredContacts, type Contact } from "@/modules/events/contacts";
 import { parseProgramme, type Session } from "@/modules/events/programme";
 import { parseRegistrationFormConfig, type RegistrationFormConfig } from "@/modules/registration/form-config";
+import { getActiveEdition, getActiveEditions, getEditionByCode } from "@/modules/events/active-edition";
 
 /** Everything public is read with the anonymous client, so RLS (published-only) is the guard, and cached under one tag. */
 export const CONTENT_TAG = "content";
 
-export async function getSections(): Promise<SectionRow[]> {
+export async function getSections(editionId?: string | null): Promise<SectionRow[]> {
   "use cache"; cacheTag(CONTENT_TAG); cacheLife("minutes");
-  const { data, error } = await createPublicClient().from("homepage_sections").select("id,type,sort_order,status,content").order("sort_order");
+  let q = createPublicClient().from("homepage_sections").select("id,type,sort_order,status,content").order("sort_order");
+  q = editionId ? q.eq("edition_id", editionId) : q.is("edition_id", null);
+  const { data, error } = await q;
   if (error || !data?.length) return DEFAULT_SECTIONS;
   return data as SectionRow[];
 }
 
-export interface VideoRow { id: string; source: "youtube" | "vimeo" | "instagram" | "facebook" | "upload"; url: string | null; storage_path: string | null; thumbnail_path: string | null; title: string; description: string | null; featured: boolean }
-export async function getVideos(opts: { featuredOnly?: boolean; limit?: number } = {}): Promise<VideoRow[]> {
+export interface VideoRow { id: string; edition_id: string | null; source: "youtube" | "vimeo" | "instagram" | "facebook" | "upload"; url: string | null; storage_path: string | null; thumbnail_path: string | null; title: string; description: string | null; featured: boolean }
+export async function getVideos(opts: { editionId?: string | null; featuredOnly?: boolean; limit?: number } = {}): Promise<VideoRow[]> {
   "use cache"; cacheTag(CONTENT_TAG); cacheLife("minutes");
-  let q = createPublicClient().from("media_videos").select("id,source,url,storage_path,thumbnail_path,title,description,featured").order("featured", { ascending: false }).order("sort_order");
+  let q = createPublicClient().from("media_videos").select("id,edition_id,source,url,storage_path,thumbnail_path,title,description,featured").order("featured", { ascending: false }).order("sort_order");
+  q = opts.editionId ? q.eq("edition_id", opts.editionId) : q.is("edition_id", null);
   if (opts.featuredOnly) q = q.eq("featured", true);
   if (opts.limit) q = q.limit(opts.limit);
   const { data } = await q; return (data ?? []) as VideoRow[];
 }
 
-export interface TestimonialRow { id: string; name: string; designation: string | null; organization: string | null; photo_path: string | null; feedback: string | null; video_url: string | null; rating: number | null; featured: boolean }
-export async function getTestimonials(opts: { featuredOnly?: boolean; limit?: number } = {}): Promise<TestimonialRow[]> {
+export interface TestimonialRow { id: string; edition_id: string | null; name: string; designation: string | null; organization: string | null; photo_path: string | null; feedback: string | null; video_url: string | null; rating: number | null; featured: boolean }
+export async function getTestimonials(opts: { editionId?: string | null; featuredOnly?: boolean; limit?: number } = {}): Promise<TestimonialRow[]> {
   "use cache"; cacheTag(CONTENT_TAG); cacheLife("minutes");
-  let q = createPublicClient().from("testimonials").select("id,name,designation,organization,photo_path,feedback,video_url,rating,featured").order("featured", { ascending: false }).order("created_at", { ascending: false });
+  let q = createPublicClient().from("testimonials").select("id,edition_id,name,designation,organization,photo_path,feedback,video_url,rating,featured").order("featured", { ascending: false }).order("created_at", { ascending: false });
+  q = opts.editionId ? q.eq("edition_id", opts.editionId) : q.is("edition_id", null);
   if (opts.featuredOnly) q = q.eq("featured", true);
   if (opts.limit) q = q.limit(opts.limit);
   const { data } = await q; return (data ?? []) as TestimonialRow[];
@@ -53,8 +58,10 @@ export interface EditionPublic {
 }
 export async function getPublicEditions(): Promise<EditionPublic[]> {
   "use cache"; cacheTag(CONTENT_TAG); cacheLife("minutes");
-  const { data } = await createPublicClient().from("event_editions").select("id,code,edition_number,title,subtitle,starts_at,ends_at,venue_name,venue_city,status").order("edition_number");
-  return (data ?? []) as EditionPublic[];
+  return (await getActiveEditions()).map((e) => ({
+    id: e.id ?? e.code, code: e.code, edition_number: e.editionNumber, title: e.publicName, subtitle: e.tagline,
+    starts_at: e.startsAtIso, ends_at: e.endsAtIso, venue_name: e.venue, venue_city: e.city, status: e.status ?? "upcoming",
+  }));
 }
 
 export interface ArticleRow { id: string; slug: string; title: string; excerpt: string | null; body: string; author: string | null; featured_image_path: string | null; seo: { title?: string; description?: string }; published_at: string | null; media_categories: { name: string } | null }
@@ -86,8 +93,12 @@ export async function getRegistrationLegalReady(): Promise<boolean> {
   return ready.has("privacy") && ready.has("terms");
 }
 
-export async function getRegistrationFormConfig(): Promise<RegistrationFormConfig> {
+export async function getRegistrationFormConfig(editionCode?: string): Promise<RegistrationFormConfig> {
   "use cache"; cacheTag(CONTENT_TAG); cacheLife("minutes");
+  if (editionCode) {
+    const edition = await getEditionByCode(editionCode);
+    if (edition?.siteConfig.registration_form) return parseRegistrationFormConfig(edition.siteConfig.registration_form);
+  }
   const { data } = await createPublicClient().from("site_settings").select("value").eq("key", "registration_form").eq("is_public", true).maybeSingle();
   return parseRegistrationFormConfig(data?.value);
 }
@@ -106,24 +117,33 @@ export async function getNav(): Promise<NavItem[] | null> {
   return Array.isArray(items) && items.length ? items : null;
 }
 
-export interface Branding { speaker_path?: string; speaker_style?: "cutout" | "circle"; speaker_alt?: string; logo_path?: string; logo_alt?: string }
+export interface Branding { speaker_path?: string; speaker_style?: "cutout" | "circle"; speaker_alt?: string; logo_path?: string; logo_alt?: string; flag_path?: string; skyline_path?: string }
 /** Admin-managed speaker portrait and logo (site_settings key "branding", public). Empty object when nothing is set. */
-export async function getBranding(): Promise<Branding> {
+export async function getBranding(editionCode?: string): Promise<Branding> {
   "use cache"; cacheTag(CONTENT_TAG); cacheLife("minutes");
+  if (editionCode) return (await getEditionByCode(editionCode))?.siteConfig.branding ?? {};
+  const edition = await getActiveEdition();
+  if (edition.fromDatabase) return edition.siteConfig.branding;
   const { data } = await createPublicClient().from("site_settings").select("value").eq("key", "branding").eq("is_public", true).maybeSingle();
   return ((data?.value ?? {}) as Branding);
 }
 
 /** Public contact people (admin: Settings -> Contacts). Falls back to the built-in list when none are stored. */
-export async function getContacts(): Promise<Contact[]> {
+export async function getContacts(editionCode?: string): Promise<Contact[]> {
   "use cache"; cacheTag(CONTENT_TAG); cacheLife("minutes");
+  const edition = editionCode ? await getEditionByCode(editionCode) : await getActiveEdition();
+  if (edition?.siteConfig.contacts) return parseStoredContacts(edition.siteConfig.contacts) ?? fallbackContacts.map((c) => ({ name: c.name, phone: c.phone, wa: c.wa }));
+  if (edition?.fromDatabase) return fallbackContacts.map((c) => ({ name: c.name, phone: c.phone, wa: c.wa }));
   const { data } = await createPublicClient().from("site_settings").select("value").eq("key", "contacts").eq("is_public", true).maybeSingle();
   return parseStoredContacts(data?.value) ?? fallbackContacts.map((c) => ({ name: c.name, phone: c.phone, wa: c.wa }));
 }
 
 /** Published session schedule (admin: Content -> Programme). Null until the organizer publishes one. */
-export async function getProgramme(): Promise<Session[] | null> {
+export async function getProgramme(editionCode?: string): Promise<Session[] | null> {
   "use cache"; cacheTag(CONTENT_TAG); cacheLife("minutes");
+  const edition = editionCode ? await getEditionByCode(editionCode) : await getActiveEdition();
+  if (edition?.siteConfig.programme) return parseProgramme(edition.siteConfig.programme);
+  if (edition?.fromDatabase) return null;
   const { data } = await createPublicClient().from("site_settings").select("value").eq("key", "programme").eq("is_public", true).maybeSingle();
   return parseProgramme(data?.value);
 }
