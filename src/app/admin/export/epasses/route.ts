@@ -22,9 +22,9 @@ const safeFilename = (value: string) => value.replace(/[^A-Za-z0-9_-]/g, "_");
 export async function GET(request: Request) {
   const url = new URL(request.url);
   try {
-    const admin = await requirePermission("participants.read");
     const { edition } = await resolveEdition(url.searchParams.get("edition") ?? undefined);
     if (!edition) return NextResponse.json({ error: "no_edition" }, { status: 404 });
+    const admin = await requirePermission("participants.read", edition.id);
 
     const db = createAdminClient();
     const rows: EpassRow[] = [];

@@ -23,6 +23,7 @@ function repo(methods: MethodSetting[] = [upi, rzp]) {
   const r: PaymentRepository & { calls: string[]; payments: Map<string, PaymentRow>; webhooks: Set<string> } = {
     calls, payments, webhooks: new Set(),
     listMethods: async () => methods,
+    getRegistrationFinance: async () => null,
     getLivePayment: async (rid) => [...payments.values()].find((p) => p.registrationId === rid && p.status !== "failed") ?? null,
     getPayment: async (id) => payments.get(id) ?? null,
     applyReferralCode: async (_rid, code) => { calls.push(`referral:${code}`); return { code, discountAmount: 200 }; },
@@ -142,6 +143,21 @@ describe("public payment flow", () => {
   it("applies a configured discount server-side", async () => {
     const p = repo([{ ...upi, discounts: [{ label: "Early", type: "percent", value: 10 }] }]); await choosePayment(creds, "upi", deps(p));
     expect(p.calls).toEqual(["create:upi:900"]);
+  });
+  it("charges only the remaining agreed balance after a finance-recorded advance", async () => {
+    const p = repo();
+    p.getRegistrationFinance = async () => ({ total: 2500, currency: "INR", advanceReceived: 600, paymentReceived: 0, balanceDue: 1900 });
+    const view = await getPaymentView(creds, deps(p));
+    expect(view).toMatchObject({ ok: true, view: { balance: { total: 2500, advanceReceived: 600, balanceDue: 1900 }, methods: [{ amount: 1900, baseFee: 2500 }] } });
+    await choosePayment(creds, "upi", deps(p));
+    expect(p.calls).toEqual(["create:upi:1900"]);
+  });
+  it("does not offer checkout after the agreed total is already received", async () => {
+    const p = repo();
+    p.getRegistrationFinance = async () => ({ total: 2500, currency: "INR", advanceReceived: 2500, paymentReceived: 0, balanceDue: 0 });
+    expect(await getPaymentView(creds, deps(p))).toMatchObject({ ok: true, view: { methods: [], balance: { balanceDue: 0 } } });
+    expect(await choosePayment(creds, "upi", deps(p))).toEqual({ ok: false, error: "invalid_payment" });
+    expect(p.calls).toEqual([]);
   });
   it("includes the registration's one-time referral offer when calculating payment", async () => {
     const p = repo([{ ...upi, discounts: [{ label: "Early", type: "percent", value: 10 }] }]);

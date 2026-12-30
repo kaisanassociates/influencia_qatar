@@ -1,7 +1,7 @@
 import "server-only";
 import crypto from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { MethodSetting, PaymentRepository, PaymentRow } from "./service";
+import type { MethodSetting, PaymentRepository, PaymentRow, RegistrationFinance } from "./service";
 
 const BUCKET = "private-payment-proofs";
 const rpc = async (fn: string, args: Record<string, unknown>) => {
@@ -22,6 +22,30 @@ export const supabasePaymentRepository: PaymentRepository = {
     return (data ?? []).map((s) => { const m = s.payment_methods as unknown as { label: string; provider: string; sort_order: number };
       return { code: s.method_code, label: m.label, provider: m.provider, config: s.config as Record<string, unknown>, feeAmount: Number(s.fee_amount), currency: s.currency.trim(), discounts: s.discounts as never, deadline: s.deadline, version: s.version, _o: m.sort_order }; })
       .sort((a, b) => a._o - b._o).map(({ _o, ...rest }) => (void _o, rest));
+  },
+  async getRegistrationFinance(registrationId): Promise<RegistrationFinance | null> {
+    const client = createAdminClient();
+    const { data: registration, error: registrationError } = await client.from("registrations")
+      .select("agreed_total,agreed_currency").eq("id", registrationId).maybeSingle();
+    if (registrationError) throw registrationError;
+    if (!registration?.agreed_total || !registration.agreed_currency) return null;
+    const [{ data: advances, error: advanceError }, { data: payments, error: paymentError }] = await Promise.all([
+      client.from("registration_advance_receipts").select("amount").eq("registration_id", registrationId),
+      client.from("payments").select("amount,status,refunds(amount)").eq("registration_id", registrationId),
+    ]);
+    if (advanceError) throw advanceError;
+    if (paymentError) throw paymentError;
+    const advanceReceived = (advances ?? []).reduce((sum, row) => sum + Number(row.amount), 0);
+    const paymentReceived = (payments ?? []).reduce((sum, row) => {
+      if (!["verified", "partially_refunded", "refunded"].includes(row.status)) return sum;
+      const refunded = (row.refunds ?? []).reduce((total, refund) => total + Number(refund.amount), 0);
+      return sum + Math.max(0, Number(row.amount) - refunded);
+    }, 0);
+    const total = Number(registration.agreed_total);
+    return {
+      total, currency: registration.agreed_currency.trim(), advanceReceived, paymentReceived,
+      balanceDue: Math.max(0, total - advanceReceived - paymentReceived),
+    };
   },
   async getLivePayment(registrationId) {
     const { data, error } = await createAdminClient().from("payments").select(COLS).eq("registration_id", registrationId)

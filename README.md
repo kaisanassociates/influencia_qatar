@@ -23,6 +23,7 @@ No secrets in Git. Production deploys and destructive DB changes need explicit h
 ## Payments
 Methods and fees are configured per edition under **Admin → Payment settings**. Super admins can create fixed-amount referral offers under **Admin → Referral codes**; each code has a maximum use count and can be redeemed once per participant.
 New registrations receive ordered IDs in the `IRGQA27NNN` format; older references remain valid for status lookup.
+Finance admins can record manual advance receipts against an agreed total. An advance reserves a seat but does not confirm the participant; checkout collects only the remaining balance, and approval requires the full agreed amount to be received.
 UPI/bank/venue need no gateway. Razorpay appears only when `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` are set (use **test** keys in development).
 Razorpay webhook URL: `<NEXT_PUBLIC_SITE_URL>/api/webhooks/razorpay` (events: `payment.captured`, `order.paid`).
 `supabase/tests/payments_smoke.sql` exercises the payment state machine on a scratch database.
@@ -37,7 +38,7 @@ insert into admin_users (auth_user_id, role_code, display_name)
 values ('<USER-UUID>', 'super_admin', 'Your Name');
 ```
 Further admins are created from **Administrators** in the dashboard (super admin only). Exports are CSV (UTF-8 with BOM; opens in Excel).
-New editions start as drafts and do not replace the homepage edition. Configure the edition, set its status to Upcoming or Active, then choose **Make featured** in **Editions** when it should appear on the homepage. Only one edition can be featured at a time.
+Assign registration and finance admins one or more editions in **Administrators**; their pages, actions, and exports are restricted to those assignments. Super admins retain global access. New editions start as drafts and do not replace the homepage edition. Configure the edition, set its status to Upcoming or Active, then choose **Make featured** in **Editions** when it should appear on the homepage. Only one edition can be featured at a time. Completed editions appear in the public timeline/archive only when public visibility is enabled.
 
 ## Email, attendance & certificates (Phase 7)
 - **Email** uses the Resend REST API. Set `EMAIL_PROVIDER_API_KEY` and `EMAIL_FROM` (a verified sender) on the server. Without them nothing breaks: each attempt is recorded as failed (`email_not_configured`) in Admin → Notifications, and WhatsApp click-to-chat links on each participant page still work. Templates are editable in the admin; `{{group_link}}` is only filled for confirmed participants.
@@ -49,7 +50,7 @@ New editions start as drafts and do not replace the homepage edition. Configure 
 |---|---|
 | `npm run lint` · `npm run typecheck` | ESLint · `next typegen` + `tsc` |
 | `npm test` | Vitest unit/service/guard tests (validation, payments, RBAC, CMS, ops, security guards) |
-| `PATH=/Applications/Postgres.app/Contents/Versions/latest/bin:$PATH bash supabase/tests/run.sh` | SQL suites on **fresh throwaway local databases**: registration/capacity, payment state machine, attendance/certificates, structural RLS matrix |
+| `PATH=/Applications/Postgres.app/Contents/Versions/latest/bin:$PATH bash supabase/tests/run.sh` | SQL suites on **fresh throwaway local databases**: registration/capacity, payment state machine and advance balances, attendance/certificates, structural RLS matrix |
 | `npm run build && npm start`, then `E2E_BASE_URL=http://localhost:3000 npm run test:e2e` | HTTP smoke tests against a running production build (pages, headers, admin gates, SEO, webhook, certificate verification) |
 | `bash scripts/backup.sh` | Database + storage backup (see `docs/BACKUP_RESTORE.md`) |
 

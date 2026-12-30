@@ -11,7 +11,7 @@ export type RegisterResult =
   | { ok: false; code: RegistrationErrorCode; fieldErrors?: Record<string, string[]> };
 
 export interface Availability {
-  registrationOpen: boolean; startsAt: string | null; endsAt: string | null; confirmed: number; capacity: number;
+  registrationOpen: boolean; startsAt: string | null; endsAt: string | null; confirmed: number; held?: number; capacity: number;
   waitlistEnabled: boolean; deadline: string | null; legalReady: boolean;
 }
 
@@ -43,7 +43,7 @@ export async function registerParticipant(
   if (!a) return { ok: false, code: "edition_not_found" };
   const blocked = registrationBlockReason(a, now.getTime());
   if (blocked) return { ok: false, code: blocked };
-  if (a.confirmed >= a.capacity && !a.waitlistEnabled) return { ok: false, code: "capacity_full" };
+  if (a.confirmed + (a.held ?? 0) >= a.capacity && !a.waitlistEnabled) return { ok: false, code: "capacity_full" };
 
   const data = { ...parsed.data };
   try {

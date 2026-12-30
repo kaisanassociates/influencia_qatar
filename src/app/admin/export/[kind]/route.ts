@@ -43,9 +43,15 @@ export async function GET(req: Request, ctx: { params: Promise<{ kind: string }>
   const { kind } = await ctx.params;
   const url = new URL(req.url);
   try {
-    const a = await requirePermission(kind === "payments" ? "reports.finance" : kind === "attendance" ? "attendance.manage" : kind === "certificates" ? "certificates.manage" : "participants.read");
+    const permissions = {
+      registrations: "participants.read", payments: "reports.finance",
+      attendance: "attendance.manage", certificates: "certificates.manage",
+    } as const;
+    if (!Object.prototype.hasOwnProperty.call(permissions, kind)) return NextResponse.json({ error: "unknown_export" }, { status: 404 });
+    const permission = permissions[kind as keyof typeof permissions];
     const { edition } = await resolveEdition(url.searchParams.get("edition") ?? undefined);
     if (!edition) return NextResponse.json({ error: "no_edition" }, { status: 404 });
+    const a = await requirePermission(permission, edition.id);
     let csv: string;
     if (kind === "registrations") {
       const { rows } = await listRegistrations(edition.id, { q: url.searchParams.get("q") ?? undefined, status: url.searchParams.get("status") ?? undefined, category: url.searchParams.get("category") ?? undefined }, false);
@@ -62,11 +68,19 @@ export async function GET(req: Request, ctx: { params: Promise<{ kind: string }>
         ]),
       );
     } else if (kind === "payments") {
-      const { data, error } = await createAdminClient().from("payments").select("status,method_code,amount,currency,transaction_ref,verified_at,created_at,registrations!inner(reference,edition_id,participants(full_name)),refunds(amount)").eq("registrations.edition_id", edition.id).limit(10000);
-      if (error) throw error;
+      const [payments, advances] = await Promise.all([
+        createAdminClient().from("payments").select("status,method_code,amount,currency,transaction_ref,verified_at,created_at,registrations!inner(reference,edition_id,participants(full_name)),refunds(amount)").eq("registrations.edition_id", edition.id).limit(10000),
+        createAdminClient().from("registration_advance_receipts").select("amount,currency,transaction_ref,created_at,registrations!inner(reference,edition_id,participants(full_name))").eq("registrations.edition_id", edition.id).limit(10000),
+      ]);
+      if (payments.error) throw payments.error;
+      if (advances.error) throw advances.error;
       csv = toCsv(["Registration ID", "Name", "Method", "Status", "Amount", "Currency", "Refunded", "Transaction ref", "Verified at", "Created at"],
-        (data as unknown as { status: string; method_code: string; amount: number; currency: string; transaction_ref: string | null; verified_at: string | null; created_at: string; registrations: { reference: string; participants: { full_name: string } }; refunds: { amount: number }[] }[]).map((p) =>
-          [p.registrations.reference, p.registrations.participants.full_name, p.method_code, p.status, p.amount, String(p.currency).trim(), (p.refunds ?? []).reduce((s, r) => s + Number(r.amount), 0), p.transaction_ref, p.verified_at, p.created_at]));
+        [
+          ...((payments.data ?? []) as unknown as { status: string; method_code: string; amount: number; currency: string; transaction_ref: string | null; verified_at: string | null; created_at: string; registrations: { reference: string; participants: { full_name: string } }; refunds: { amount: number }[] }[]).map((p) =>
+            [p.registrations.reference, p.registrations.participants.full_name, p.method_code, p.status, p.amount, String(p.currency).trim(), (p.refunds ?? []).reduce((s, r) => s + Number(r.amount), 0), p.transaction_ref, p.verified_at, p.created_at]),
+          ...((advances.data ?? []) as unknown as { amount: number; currency: string; transaction_ref: string | null; created_at: string; registrations: { reference: string; participants: { full_name: string } } }[]).map((receipt) =>
+            [receipt.registrations.reference, receipt.registrations.participants.full_name, "advance", "verified", receipt.amount, String(receipt.currency).trim(), 0, receipt.transaction_ref, receipt.created_at, receipt.created_at]),
+        ]);
     } else if (kind === "attendance") {
       const rows = await attendanceReport(edition.id);
       csv = toCsv(["Registration ID", "Name", "Email", "Mobile", "Organization", "Category", "Checked in", "Checked in at", "Method"],

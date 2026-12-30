@@ -1,25 +1,33 @@
 import { notFound } from "next/navigation";
 import { requirePageAccess } from "@/lib/auth";
 import { can } from "@/lib/rbac";
-import { registrationDetail } from "@/modules/admin/queries";
-import { approveRegistration, changeRegistrationStatus, deleteParticipant, refundPayment, rejectPayment, reviewPayment, updateParticipant, verifyPayment } from "@/modules/admin/actions";
+import { registrationDetail, registrationEditionId, suggestedRegistrationTotal } from "@/modules/admin/queries";
+import { approveRegistration, changeRegistrationStatus, deleteParticipant, recordRegistrationAdvance, refundPayment, rejectPayment, reviewPayment, updateParticipant, verifyPayment } from "@/modules/admin/actions";
 import { ProofButton } from "@/components/admin/ProofButton";
 import { Badge, btn, btnGhost, Card, field, Flash, money, PageTitle, when, type SP } from "@/components/admin/ui";
 import { getNotificationTemplates, whatsappLink } from "@/modules/notifications/service";
 import { resendNotification } from "@/modules/ops/actions";
 import { adminCanReject, adminCanVerify } from "@/modules/payments/rules";
+import { supabasePaymentRepository } from "@/modules/payments/repository";
 
 type Ev = { id: number; event_type: string; from_status: string | null; to_status: string | null; amount: number | null; created_at: string; data: Record<string, unknown> };
 type Pay = { id: string; status: string; method_code: string; amount: number; currency: string; transaction_ref: string | null; rejection_reason: string | null; fee_snapshot?: Record<string, unknown>; created_at: string;
   payment_events?: Ev[]; payment_proofs?: { id: string; mime: string; uploaded_at: string }[]; refunds?: { id: string; amount: number; reason: string; created_at: string }[] };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
-  const a = await requirePageAccess("participants.read");
   const { id } = await params; const sp = await searchParams;
+  const editionId = await registrationEditionId(id);
+  if (!editionId) notFound();
+  const a = await requirePageAccess(["participants.read", "payments.read"], editionId);
+  const canReadParticipant = can(a.role, "participants.read");
   const canPay = can(a.role, "payments.read");
-  const d = await registrationDetail(id, canPay);
+  const d = await registrationDetail(id, canPay, canReadParticipant);
   if (!d) notFound();
   const { reg, history, attendance } = d; const p = reg.participants; const pays = d.payments as unknown as Pay[];
+  const advances = d.advances as { id: string; amount: number | string; currency: string; transaction_ref: string | null; note: string | null; created_at: string }[];
+  const [balance, suggested] = canPay ? await Promise.all([
+    supabasePaymentRepository.getRegistrationFinance(id), suggestedRegistrationTotal(editionId),
+  ]) : [null, null];
   const snapshot = typeof reg.details_snapshot === "object" && reg.details_snapshot !== null && !Array.isArray(reg.details_snapshot)
     ? reg.details_snapshot as Record<string, unknown>
     : {};
@@ -31,10 +39,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (typeof rawAnswers === "object" && rawAnswers !== null && !Array.isArray(rawAnswers)) {
     for (const [key, value] of Object.entries(rawAnswers)) answers[key] = value;
   }
-  const customFields = formFields.flatMap((item) =>
+  const customFields = canReadParticipant ? formFields.flatMap((item) =>
     typeof item.key === "string" && item.key.startsWith("custom_") && typeof item.label === "string"
       ? [{ key: item.key, label: item.label }]
-      : []);
+      : []) : [];
   const categoryField = formFields.find((item) => item.key === "category");
   const categoryOptions = Array.isArray(categoryField?.options)
     ? categoryField.options.filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null)
@@ -55,7 +63,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <Flash ok={sp.ok} err={sp.err} />
       <div className="grid gap-6 xl:grid-cols-2">
         <Card title="Participant">
-          {can(a.role, "participants.write") ? (
+          {!canReadParticipant ? <p className="text-sm">Registration record for {p.full_name}. Participant contact and form details are restricted to registration staff.</p>
+          : can(a.role, "participants.write") ? (
             <form action={updateParticipant} className="grid gap-3 sm:grid-cols-2">
               <input type="hidden" name="regId" value={id} /><input type="hidden" name="participantId" value={p.id} />
               {([["full_name", "Full name"], ["mobile", "Mobile"], ["whatsapp", "WhatsApp"], ["organization", "Organization"], ["designation", "Designation"], ["department", "Department / industry"], ["city", "City"]] as const).map(([k, l]) => (
@@ -64,8 +73,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <div className="sm:col-span-2"><button className={btn}>Save changes</button></div>
             </form>
           ) : <dl className="space-y-1 text-sm">{Object.entries({ Email: p.email, Mobile: p.mobile, Organization: p.organization, City: p.city }).map(([k, v]) => <div key={k}><dt className="inline text-charcoal/60">{k}: </dt><dd className="inline">{v ?? "—"}</dd></div>)}</dl>}
-          <p className="mt-4 text-sm text-charcoal/70">Category: {String(categoryLabel)} · Previous participant: {reg.previous_participation ? "Yes" : "No"} · Registered {when(reg.created_at)}</p>
-          <p className="mt-1 text-sm text-charcoal/70">Attendance: {attendance ? `Checked in ${when(attendance.checked_in_at)} (${attendance.method})` : "Not checked in"}</p>
+          {canReadParticipant && <>
+            <p className="mt-4 text-sm text-charcoal/70">Category: {String(categoryLabel)} · Previous participant: {reg.previous_participation ? "Yes" : "No"} · Registered {when(reg.created_at)}</p>
+            <p className="mt-1 text-sm text-charcoal/70">Attendance: {attendance ? `Checked in ${when(attendance.checked_in_at)} (${attendance.method})` : "Not checked in"}</p>
+          </>}
         </Card>
 
         {canReview && (
@@ -82,7 +93,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           </Card>)}
       </div>
 
-      {customFields.length > 0 && <Card title="Additional form responses" className="mt-6">
+      {canReadParticipant && customFields.length > 0 && <Card title="Additional form responses" className="mt-6">
         <dl className="grid gap-4 sm:grid-cols-2">
           {customFields.map((item) => {
             const value = answers[item.key];
@@ -111,8 +122,29 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </Card>}
 
       <Card title="Payments" className="mt-6">
-        {!canPay ? <ul className="text-sm">{(d.payments as { id: string; status: string }[]).map((x) => <li key={x.id}><Badge value={x.status} /></li>)}{d.payments.length === 0 && <li>No payment yet.</li>}</ul> :
-          pays.length === 0 ? <p className="text-sm text-charcoal/60">No payment started.</p> :
+        {!canPay ? <ul className="text-sm">{(d.payments as { id: string; status: string }[]).map((x) => <li key={x.id}><Badge value={x.status} /></li>)}{d.payments.length === 0 && <li>No payment yet.</li>}</ul> : <>
+          {balance && <div className="mb-5 rounded-xl bg-warm p-4 text-sm">
+            <p>Agreed total: <strong>{money(balance.total, balance.currency)}</strong> · Advances: <strong>{money(balance.advanceReceived, balance.currency)}</strong> · Other verified payments: <strong>{money(balance.paymentReceived, balance.currency)}</strong> · Remaining: <strong>{money(balance.balanceDue, balance.currency)}</strong></p>
+          </div>}
+          {advances.length > 0 && <div className="mb-5">
+            <h3 className="mb-2 text-sm font-semibold">Advance receipts</h3>
+            <ul className="space-y-2 text-sm">{advances.map((receipt) => <li key={receipt.id} className="rounded-lg border border-charcoal/10 p-3">
+              <strong>{money(Number(receipt.amount), receipt.currency)}</strong> · {when(receipt.created_at)}
+              {receipt.transaction_ref && <span> · Ref: {receipt.transaction_ref}</span>}
+              {receipt.note && <p className="text-charcoal/70">{receipt.note}</p>}
+            </li>)}</ul>
+          </div>}
+          {canVerify && balance?.balanceDue !== 0 && !pays.some((payment) => ["pending", "proof_submitted", "under_verification", "verified"].includes(payment.status)) && !["confirmed", "rejected", "cancelled", "waitlisted"].includes(reg.status) && (
+            <form action={recordRegistrationAdvance} className="mb-6 grid gap-3 rounded-xl border border-charcoal/10 p-4 sm:grid-cols-2">
+              <input type="hidden" name="id" value={id} />
+              <label className="text-sm">Agreed total<input name="agreed_total" type="number" min="0.01" max="10000000" step="0.01" required defaultValue={balance?.total ?? suggested?.total ?? ""} className={`${field} mt-1`} /></label>
+              <label className="text-sm">Advance received<input name="amount" type="number" min="0.01" max="10000000" step="0.01" required className={`${field} mt-1`} /></label>
+              <label className="text-sm">Currency<input name="currency" required maxLength={3} pattern="[A-Za-z]{3}" defaultValue={balance?.currency ?? suggested?.currency ?? "INR"} className={`${field} mt-1 uppercase`} /></label>
+              <label className="text-sm">Transaction reference (optional)<input name="transaction_ref" maxLength={120} className={`${field} mt-1`} /></label>
+              <label className="text-sm sm:col-span-2">Note (optional)<input name="note" maxLength={500} className={`${field} mt-1`} /></label>
+              <div className="sm:col-span-2"><button className={btn}>Record advance and reserve seat</button></div>
+            </form>)}
+          {pays.length === 0 ? <p className="text-sm text-charcoal/60">No online payment started.</p> :
           <div className="space-y-6">{pays.map((x) => (
             <div key={x.id} className="rounded-xl border border-charcoal/10 p-4">
               <p className="flex flex-wrap items-center gap-3"><Badge value={x.status} /><strong>{money(Number(x.amount), x.currency)}</strong><span className="text-sm text-charcoal/60">{x.method_code} · {when(x.created_at)}</span></p>
@@ -134,6 +166,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <details className="mt-3 text-sm"><summary className="cursor-pointer text-charcoal/70">Transaction history ({x.payment_events?.length ?? 0})</summary>
                 <ol className="mt-2 space-y-1">{(x.payment_events ?? []).map((e) => <li key={e.id}>{when(e.created_at)} — {e.event_type.replace(/_/g, " ")}{e.to_status ? ` → ${e.to_status.replace(/_/g, " ")}` : ""}</li>)}</ol></details>
             </div>))}</div>}
+        </>}
       </Card>
 
       <Card title="Registration history" className="mt-6">

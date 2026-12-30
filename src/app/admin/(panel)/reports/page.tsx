@@ -5,12 +5,15 @@ import { Card, EditionSwitcher, PageTitle, btnGhost, money, Td, Th, type SP } fr
 import { adminRegistrationForm } from "@/modules/content/admin-queries";
 
 export default async function Page({ searchParams }: { searchParams: SP }) {
-  const a = await requirePageAccess(["reports.registration", "reports.finance"]);
   const sp = await searchParams;
   const { edition, all } = await resolveEdition(sp.edition);
+  const a = await requirePageAccess(["reports.registration", "reports.finance"], edition?.id);
   if (!edition) return <p>No edition.</p>;
-  const [d, formConfig] = await Promise.all([dashboard(edition), adminRegistrationForm()]);
-  const categoryLabels = new Map((formConfig.fields.find((item) => item.key === "category")?.options ?? []).map((item) => [item.value, item.label]));
+  const [d, formConfig] = await Promise.all([
+    dashboard(edition, can(a.role, "reports.finance"), can(a.role, "reports.registration")),
+    can(a.role, "reports.registration") ? adminRegistrationForm() : Promise.resolve(null),
+  ]);
+  const categoryLabels = new Map((formConfig?.fields.find((item) => item.key === "category")?.options ?? []).map((item) => [item.value, item.label]));
   const categoryRows = new Map(categoryLabels);
   for (const value of Object.keys(d.reg.byCategory)) if (!categoryRows.has(value)) categoryRows.set(value, value === "unassigned" ? "Uncategorized" : value);
   const base = `?edition=${edition.code}`;

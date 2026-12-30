@@ -81,6 +81,31 @@ export const adminUserSchema = z.object({
   display_name: txt(100).pipe(z.string().min(2)),
   role: z.enum(["super_admin", "registration_admin", "finance_admin"]),
   password: z.string().min(12, "Use at least 12 characters").max(128),
+  edition_ids: z.array(z.string().uuid()).max(200),
+}).superRefine((value, ctx) => {
+  if (value.role !== "super_admin" && value.edition_ids.length === 0) {
+    ctx.addIssue({ code: "custom", path: ["edition_ids"], message: "Assign at least one edition" });
+  }
+});
+
+export const adminAccessScopeSchema = z.object({
+  id: z.string().uuid(),
+  role: z.enum(["super_admin", "registration_admin", "finance_admin"]),
+  active: check,
+  edition_ids: z.array(z.string().uuid()).max(200),
+}).superRefine((value, ctx) => {
+  if (value.role !== "super_admin" && value.edition_ids.length === 0) {
+    ctx.addIssue({ code: "custom", path: ["edition_ids"], message: "Assign at least one edition" });
+  }
+});
+
+export const registrationAdvanceSchema = z.object({
+  id: z.string().uuid(),
+  agreed_total: z.coerce.number().positive().max(10_000_000).multipleOf(0.01),
+  amount: z.coerce.number().positive().max(10_000_000).multipleOf(0.01),
+  currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/),
+  transaction_ref: txt(120),
+  note: txt(500),
 });
 
 export const referralCodeSchema = z.object({

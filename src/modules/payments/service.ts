@@ -12,10 +12,14 @@ export interface PaymentRow {
   id: string; registrationId: string; status: string; amount: number; currency: string; method: string;
   gatewayOrderId: string | null; rejectionReason: string | null; transactionRef: string | null;
 }
+export interface RegistrationFinance {
+  total: number; currency: string; advanceReceived: number; paymentReceived: number; balanceDue: number;
+}
 export interface AuditEntry { actor: string; action: string; entityType: string; entityId: string; after?: unknown }
 
 export interface PaymentRepository {
   listMethods(editionId: string): Promise<MethodSetting[]>;
+  getRegistrationFinance(registrationId: string): Promise<RegistrationFinance | null>;
   getLivePayment(registrationId: string): Promise<PaymentRow | null>;
   getPayment(id: string): Promise<PaymentRow | null>;
   applyReferralCode(registrationId: string, code: string): Promise<{ code: string; discountAmount: number }>;
@@ -53,6 +57,7 @@ export interface PaymentView {
   registrationStatus: string;
   referralApplied: boolean;
   referralLabel: string | null;
+  balance: RegistrationFinance | null;
 }
 export type PayError =
   | "unauthorized" | "no_methods" | "method_unavailable" | "invalid_payment" | "invalid_input" | "payment_in_progress" | "quote_changed"
@@ -70,21 +75,28 @@ function discountsFor(registration: StatusRecord, method: MethodSetting): Discou
 
 export async function getPaymentView(creds: Record<string, unknown>, d: Deps): Promise<PayResult<{ view: PaymentView }>> {
   const r = await auth(creds, d); if (!r) return { ok: false, error: "unauthorized" };
-  const [settings, payment] = await Promise.all([d.pay.listMethods(r.editionId), d.pay.getLivePayment(r.registrationId)]);
+  const [settings, payment, balance] = await Promise.all([
+    d.pay.listMethods(r.editionId), d.pay.getLivePayment(r.registrationId), d.pay.getRegistrationFinance(r.registrationId),
+  ]);
   const now = d.now ?? new Date();
   const methods: PublicMethod[] = settings
     .filter((m) => (m.provider === "razorpay" ? d.razorpay !== null : true))
     .filter((m) => !m.deadline || now <= new Date(m.deadline))
-    .map((m) => { const f = computeFee(m.feeAmount, discountsFor(r, m), m.currency, now);
-      return { code: m.code, label: m.label, amount: f.final, baseFee: f.baseFee, discountLabel: f.discountApplied?.label ?? null, currency: m.currency, config: publicConfig(m.code, m.config) }; });
+    .filter((m) => !balance || balance.balanceDue > 0 && m.currency === balance.currency)
+    .map((m) => {
+      const f = balance ? null : computeFee(m.feeAmount, discountsFor(r, m), m.currency, now);
+      return { code: m.code, label: m.label, amount: balance ? balance.balanceDue : f!.final, baseFee: balance ? balance.total : f!.baseFee,
+        discountLabel: balance ? null : f!.discountApplied?.label ?? null, currency: m.currency, config: publicConfig(m.code, m.config) };
+    });
   return { ok: true, view: { registrationStatus: r.status, methods,
     payment: payment ? { id: payment.id, status: payment.status, amount: payment.amount, currency: payment.currency, method: payment.method, rejectionReason: payment.rejectionReason } : null,
-    referralApplied: !!r.referralDiscount, referralLabel: r.referralDiscount?.label ?? null } };
+    referralApplied: !!r.referralDiscount, referralLabel: r.referralDiscount?.label ?? null, balance } };
 }
 
 export async function redeemReferralCode(creds: Record<string, unknown>, rawCode: string, d: Deps): Promise<PayResult<{ code: string; discountAmount: number }>> {
   const r = await auth(creds, d); if (!r) return { ok: false, error: "unauthorized" };
   if (["confirmed", "rejected", "cancelled"].includes(r.status)) return { ok: false, error: "invalid_payment" };
+  if (await d.pay.getRegistrationFinance(r.registrationId)) return { ok: false, error: "invalid_payment" };
   const code = rawCode.trim().toUpperCase();
   if (!/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(code)) return { ok: false, error: "invalid_referral_code" };
   try {
@@ -106,7 +118,11 @@ export async function choosePayment(creds: Record<string, unknown>, method: stri
   if (!settings || (settings.provider === "razorpay" && !d.razorpay)) return { ok: false, error: "method_unavailable" };
   const now = d.now ?? new Date();
   if (settings.deadline && now > new Date(settings.deadline)) return { ok: false, error: "method_unavailable" };
-  const fee = computeFee(settings.feeAmount, discountsFor(r, settings), settings.currency, now); // amount always from stored settings
+  const balance = await d.pay.getRegistrationFinance(r.registrationId);
+  if (balance && (balance.balanceDue <= 0 || balance.currency !== settings.currency)) return { ok: false, error: "invalid_payment" };
+  const fee = balance
+    ? { final: balance.balanceDue, discountApplied: null }
+    : computeFee(settings.feeAmount, discountsFor(r, settings), settings.currency, now); // amount always from stored settings
   try {
     const id = await d.pay.createPayment(r.registrationId, method, fee.final, fee.discountApplied ? [fee.discountApplied] : []);
     return { ok: true, paymentId: id };

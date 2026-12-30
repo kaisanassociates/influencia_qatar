@@ -104,10 +104,17 @@ export function PaymentPanel({ reference, contact }: { reference: string; contac
     return <Box title="Payment verified"><p>Thank you. Your payment is verified. The organizers will now approve your seat and you’ll be notified.</p></Box>;
   if (p && ["refunded", "partially_refunded"].includes(p.status))
     return <Box title="Payment refunded"><p>A refund has been recorded for this registration. Contact the team for details.</p></Box>;
+  if (view.balance && view.balance.balanceDue <= 0)
+    return <Box title="Payment complete"><p>Your agreed total has been received. The organizers will now review and approve your seat.</p></Box>;
 
   return (
     <Box title="Complete your payment" busy={pending}>
       {note && <p role="status" className="mb-4 rounded-xl bg-white p-3 text-sm">{note}</p>}
+      {view.balance && <p className="mb-4 rounded-xl bg-white p-3 text-sm">
+        Agreed total: <strong>{formatMoney(view.balance.total, view.balance.currency)}</strong>
+        {" · "}Advance received: <strong>{formatMoney(view.balance.advanceReceived, view.balance.currency)}</strong>
+        {" · "}Balance due: <strong>{formatMoney(view.balance.balanceDue, view.balance.currency)}</strong>
+      </p>}
       {p?.status === "rejected" && <p role="alert" className="mb-4 rounded-xl bg-crimson/10 p-3 text-crimson">Your last payment submission wasn’t accepted{p.rejectionReason ? `: ${p.rejectionReason}` : "."} Please resubmit below or choose another method.</p>}
 
       {view.referralApplied ? (

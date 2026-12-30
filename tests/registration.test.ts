@@ -83,6 +83,7 @@ describe("registerParticipant", () => {
     expect(await registerParticipant("INF3", valid, fakeRepo({ registrationOpen: false }))).toMatchObject({ code: "registration_closed" });
     expect(await registerParticipant("INF3", valid, fakeRepo({ deadline: "2026-01-01T00:00:00Z" }), new Date("2026-06-01"))).toMatchObject({ code: "deadline_passed" });
     expect(await registerParticipant("INF3", valid, fakeRepo({ confirmed: 200 }))).toMatchObject({ code: "capacity_full" });
+    expect(await registerParticipant("INF3", valid, fakeRepo({ held: 200 }))).toMatchObject({ code: "capacity_full" });
   });
   it("blocks registration after the event ends even if the registration flag is still open", async () => {
     const repo = fakeRepo({ startsAt: "2026-12-19T00:00:00+05:30", endsAt: "2026-12-19T23:59:59+05:30" });

@@ -30,7 +30,8 @@ export async function getPublicInfo(editionCode: string): Promise<PublicInfo> {
 
     let seats: SeatsInfo | null = null;
     if ((edition.siteConfig.display as { show_seats_remaining?: boolean } | undefined)?.show_seats_remaining === true) {
-      const { count } = await createAdminClient().from("registrations").select("id", { count: "exact", head: true }).eq("edition_id", edition.id).eq("status", "confirmed");
+      const { count } = await createAdminClient().from("registrations").select("id", { count: "exact", head: true })
+        .eq("edition_id", edition.id).or("status.eq.confirmed,seat_held.eq.true");
       seats = seatsInfo(edition.capacity, count ?? 0);
     }
     return { fee, seats };
