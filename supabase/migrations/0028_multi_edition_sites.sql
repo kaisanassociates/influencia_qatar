@@ -1,19 +1,20 @@
 alter table event_editions
-  add column public_name text,
-  add column public_slug text,
-  add column public_order integer not null default 0,
-  add column public_active boolean not null default false,
-  add column site_config jsonb not null default '{}';
+  add column if not exists public_name text,
+  add column if not exists public_slug text,
+  add column if not exists public_order integer not null default 0,
+  add column if not exists public_active boolean not null default false,
+  add column if not exists site_config jsonb not null default '{}';
 
-create table event_edition_site_drafts (
+create table if not exists event_edition_site_drafts (
   edition_id uuid primary key references event_editions(id) on delete cascade,
   config jsonb not null default '{}',
   updated_at timestamptz not null default now()
 );
 
 alter table event_edition_site_drafts enable row level security;
+drop policy if exists admin_edition_site_drafts on event_edition_site_drafts;
 create policy admin_edition_site_drafts on event_edition_site_drafts
-  for all using (has_permission('events.manage')) with check (has_permission('events.manage'));
+  for all using (private.has_permission('events.manage')) with check (private.has_permission('events.manage'));
 
 update event_editions
 set public_name = title,
