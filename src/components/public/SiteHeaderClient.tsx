@@ -1,19 +1,30 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 
-export function SiteHeaderClient({ nav, logo, logoAlt, variant = "default" }: {
+export function SiteHeaderClient({ nav, editions, selectedEditionSlug, registerHref, logo, logoAlt, variant = "default" }: {
   nav: { href: string; label: string }[];
+  editions: { code: string; publicName: string; publicSlug: string }[];
+  selectedEditionSlug?: string;
+  registerHref: string;
   logo?: string | null;
   logoAlt?: string;
   variant?: "default" | "home";
 }) {
   const [open, setOpen] = useState(false);
+  const router = useRouter();
   const toggleRef = useRef<HTMLButtonElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const home = variant === "home";
+  const showEditionSelect = editions.length > 1;
+  const changeEdition = (value: string) => { if (value) router.push(`/${encodeURIComponent(value)}`); };
+  const editionSelect = (id: string, className: string) => <div><label className="sr-only" htmlFor={id}>Choose an event</label>
+    <select id={id} aria-label="Choose an event" value={selectedEditionSlug ?? ""} onChange={(event) => changeEdition(event.target.value)} className={className}>
+      {editions.map((e) => <option key={e.code} value={e.publicSlug}>{e.publicName}</option>)}
+    </select></div>;
 
   // Escape closes the menu and returns focus to the toggle; background scroll is locked while it is open; focus moves into the menu.
   useEffect(() => {
@@ -35,7 +46,8 @@ export function SiteHeaderClient({ nav, logo, logoAlt, variant = "default" }: {
         </Link>
         <nav aria-label="Primary" className={`hidden items-center gap-6 text-sm lg:flex ${home ? "text-charcoal/75" : "text-white/85"}`}>
           {nav.map((n) => <Link key={n.href} href={n.href} className={`transition ${home ? "hover:text-crimson" : "hover:text-gold"}`}>{n.label}</Link>)}
-          <Link href="/register" className={home
+          {showEditionSelect && editionSelect("public-edition-select-desktop", `max-w-52 rounded-lg border px-3 py-2 text-sm font-medium ${home ? "border-rose-200 bg-white text-charcoal" : "border-white/20 bg-maroon-deep text-white"}`)}
+          <Link href={registerHref} className={home
             ? "rounded-lg bg-crimson px-5 py-2.5 font-semibold text-white transition hover:bg-maroon"
             : "rounded-full border border-gold/60 bg-gold px-5 py-2.5 font-semibold text-maroon-deep transition hover:bg-white hover:text-maroon-deep"}>Reserve Your Seat</Link>
         </nav>
@@ -51,8 +63,9 @@ export function SiteHeaderClient({ nav, logo, logoAlt, variant = "default" }: {
           <motion.nav ref={navRef} id="mobile-nav" aria-label="Mobile" initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }}
             transition={{ duration: 0.25 }} className={`mx-0 mt-2 rounded-xl border p-6 shadow-2xl backdrop-blur-xl lg:hidden ${home ? "border-rose-200 bg-white text-charcoal" : "border-white/10 bg-maroon-deep/98 text-white"}`}>
             <ul className="flex flex-col gap-4 text-lg">
+              {showEditionSelect && <li>{editionSelect("public-edition-select-mobile", `w-full rounded-lg border px-3 py-3 text-base font-medium ${home ? "border-rose-200 bg-white text-charcoal" : "border-white/20 bg-maroon-deep text-white"}`)}</li>}
               {nav.map((n) => <li key={n.href}><Link href={n.href} onClick={() => setOpen(false)}>{n.label}</Link></li>)}
-              <li><Link href="/register" onClick={() => setOpen(false)} className={`mt-2 inline-block rounded-lg px-6 py-3 font-semibold ${home ? "bg-crimson text-white" : "rounded-full bg-gold text-maroon-deep"}`}>Reserve Your Seat</Link></li>
+              <li><Link href={registerHref} onClick={() => setOpen(false)} className={`mt-2 inline-block rounded-lg px-6 py-3 font-semibold ${home ? "bg-crimson text-white" : "rounded-full bg-gold text-maroon-deep"}`}>Reserve Your Seat</Link></li>
             </ul>
           </motion.nav>
         )}

@@ -46,31 +46,42 @@ export async function requestUpload(kind: UploadKind, folder: string, mime: stri
 
 // ---------- homepage sections ----------
 export async function saveSection(fd: FormData) {
-  const id = text(fd, "id"); const path = "/admin/content/sections";
+  const id = text(fd, "id"); const editionId = text(fd, "editionId"); const code = text(fd, "code");
+  const path = `/admin/content/sections${code ? `?edition=${encodeURIComponent(code)}` : ""}`;
   await run(path, id ? "Section saved." : "Section added.", async () => {
     const a = await requirePermission("content.manage");
     const p = sectionSchema.safeParse(form(fd)); if (!p.success) fail();
     const d = p.data!;
     const content = { eyebrow: d.eyebrow, title: d.title, body: d.body, cta_label: d.cta_label, cta_href: d.cta_href };
     if (id) {
-      const { data: before } = await db().from("homepage_sections").select("content,status").eq("id", id).single();
-      const { error } = await db().from("homepage_sections").update({ content, status: d.status, updated_at: new Date().toISOString() }).eq("id", id);
+      let current = db().from("homepage_sections").select("content,status").eq("id", id);
+      if (editionId) current = current.eq("edition_id", editionId);
+      const { data: before, error: readError } = await current.single();
+      if (readError) fail(readError.message);
+      let update = db().from("homepage_sections").update({ content, status: d.status, updated_at: new Date().toISOString() }).eq("id", id);
+      if (editionId) update = update.eq("edition_id", editionId);
+      const { error } = await update;
       if (error) fail(error.message);
       await audit(a.adminId, "section.updated", "homepage_section", id, before, { content, status: d.status });
     } else {
       if (!SECTION_TYPES[d.type as SectionType]?.custom) fail();
-      const { data: last } = await db().from("homepage_sections").select("sort_order").order("sort_order", { ascending: false }).limit(1).maybeSingle();
-      const { data, error } = await db().from("homepage_sections").insert({ type: d.type, content, status: d.status, sort_order: (last?.sort_order ?? 0) + 10 }).select("id").single();
+      let lastQuery = db().from("homepage_sections").select("sort_order").order("sort_order", { ascending: false }).limit(1);
+      if (editionId) lastQuery = lastQuery.eq("edition_id", editionId);
+      const { data: last } = await lastQuery.maybeSingle();
+      const { data, error } = await db().from("homepage_sections").insert({ edition_id: editionId || null, type: d.type, content, status: d.status, sort_order: (last?.sort_order ?? 0) + 10 }).select("id").single();
       if (error) fail(error.message);
       await audit(a.adminId, "section.created", "homepage_section", data!.id, null, { type: d.type });
     }
   });
 }
 export async function moveSection(fd: FormData) {
-  const id = text(fd, "id"); const dir = text(fd, "dir") === "up" ? -1 : 1;
-  await run("/admin/content/sections", "Order updated.", async () => {
+  const id = text(fd, "id"); const editionId = text(fd, "editionId"); const code = text(fd, "code"); const dir = text(fd, "dir") === "up" ? -1 : 1;
+  const path = `/admin/content/sections${code ? `?edition=${encodeURIComponent(code)}` : ""}`;
+  await run(path, "Order updated.", async () => {
     const a = await requirePermission("content.manage");
-    const { data: all, error: listError } = await db().from("homepage_sections").select("id,sort_order").order("sort_order");
+    let query = db().from("homepage_sections").select("id,sort_order").order("sort_order");
+    if (editionId) query = query.eq("edition_id", editionId);
+    const { data: all, error: listError } = await query;
     if (listError) fail(listError.message);
     const list = all ?? []; const i = list.findIndex((s) => s.id === id); const j = i + dir;
     if (i < 0 || j < 0 || j >= list.length) return;
@@ -84,13 +95,18 @@ export async function moveSection(fd: FormData) {
   });
 }
 export async function deleteSection(fd: FormData) {
-  const id = text(fd, "id");
-  await run("/admin/content/sections", "Section removed.", async () => {
+  const id = text(fd, "id"); const editionId = text(fd, "editionId"); const code = text(fd, "code");
+  const path = `/admin/content/sections${code ? `?edition=${encodeURIComponent(code)}` : ""}`;
+  await run(path, "Section removed.", async () => {
     const a = await requirePermission("content.manage");
-    const { data: s, error: readError } = await db().from("homepage_sections").select("type").eq("id", id).single();
+    let query = db().from("homepage_sections").select("type").eq("id", id);
+    if (editionId) query = query.eq("edition_id", editionId);
+    const { data: s, error: readError } = await query.single();
     if (readError) fail(readError.message);
     if (!s || !SECTION_TYPES[s.type as SectionType]?.custom) fail(); // built-in sections can be hidden, not deleted
-    const { error } = await db().from("homepage_sections").delete().eq("id", id);
+    let remove = db().from("homepage_sections").delete().eq("id", id);
+    if (editionId) remove = remove.eq("edition_id", editionId);
+    const { error } = await remove;
     if (error) fail(error.message);
     await audit(a.adminId, "section.deleted", "homepage_section", id);
   });
@@ -98,25 +114,40 @@ export async function deleteSection(fd: FormData) {
 
 // ---------- videos ----------
 export async function saveVideo(fd: FormData) {
-  const id = text(fd, "id"); const path = "/admin/media/videos";
+  const id = text(fd, "id"); const editionId = text(fd, "editionId"); const code = text(fd, "code");
+  const path = `/admin/media/videos${code ? `?edition=${encodeURIComponent(code)}` : ""}`;
   await run(path, "Video saved.", async () => {
     const a = await requirePermission("media.manage");
     const p = videoSchema.safeParse(form(fd)); if (!p.success) fail(p.error.issues[0]?.message === "invalid_video_url" ? "invalid_video_url" : "invalid_input");
     const d = p.data!; const parsed = d.source === "link" ? parseVideoUrl(d.url)! : null;
-    const row = { title: d.title, description: d.description || null, source: parsed ? parsed.source : "upload", url: parsed ? parsed.watchUrl : null,
+    const row = { edition_id: editionId || null, title: d.title, description: d.description || null, source: parsed ? parsed.source : "upload", url: parsed ? parsed.watchUrl : null,
       storage_path: d.source === "upload" ? d.storage_path : null, thumbnail_path: d.thumbnail_path || null,
       category_id: await ensureCategory("video", d.category), featured: d.featured, sort_order: d.sort_order, status: d.status };
-    const q = id ? db().from("media_videos").update(row).eq("id", id).select("id").single() : db().from("media_videos").insert(row).select("id").single();
-    const { data, error } = await q; if (error) fail(error.message);
+    let q = id ? db().from("media_videos").update(row).eq("id", id) : db().from("media_videos").insert(row);
+    if (id && editionId) q = q.eq("edition_id", editionId);
+    const { data, error } = await q.select("id").single();
+    if (error) fail(error.message);
     await audit(a.adminId, id ? "video.updated" : "video.created", "video", data!.id, null, { title: d.title, status: d.status });
   });
 }
-export async function deleteVideo(fd: FormData) { await del(fd, "media_videos", "video", "/admin/media/videos"); }
+export async function deleteVideo(fd: FormData) {
+  const id = text(fd, "id"); const editionId = text(fd, "editionId"); const code = text(fd, "code");
+  const path = `/admin/media/videos${code ? `?edition=${encodeURIComponent(code)}` : ""}`;
+  await run(path, "Video removed.", async () => {
+    const a = await requirePermission("media.manage");
+    let query = db().from("media_videos").delete().eq("id", id);
+    if (editionId) query = query.eq("edition_id", editionId);
+    const { error } = await query;
+    if (error) fail(error.message);
+    await audit(a.adminId, "video.deleted", "video", id);
+  });
+}
 
 // ---------- testimonials (only status=published is public: "approved") ----------
 export async function saveTestimonial(fd: FormData) {
-  const id = text(fd, "id");
-  await run("/admin/media/testimonials", "Testimonial saved.", async () => {
+  const id = text(fd, "id"); const code = text(fd, "edition_code");
+  const path = `/admin/media/testimonials${code ? `?edition=${encodeURIComponent(code)}` : ""}`;
+  await run(path, "Testimonial saved.", async () => {
     const a = await requirePermission("media.manage");
     const p = testimonialSchema.safeParse(form(fd)); if (!p.success) fail();
     const d = p.data!;
@@ -240,13 +271,24 @@ export async function createEdition(fd: FormData) {
     const { data: last, error: editionError } = await db().from("event_editions").select("edition_number").order("edition_number", { ascending: false }).limit(1).maybeSingle();
     if (editionError) fail(editionError.message);
     const n = (last?.edition_number ?? 0) + 1;
+    const sourceId = d.copy_from_edition_id || null;
+    if (sourceId) {
+      const { data: source, error: sourceError } = await db().from("event_editions").select("id,event_id").eq("id", sourceId).maybeSingle();
+      if (sourceError) fail(sourceError.message);
+      if (!source || source.event_id !== ev!.id) fail("edition_not_found");
+    }
     const { data: ed, error } = await db().from("event_editions").insert({ event_id: ev!.id, edition_number: n, code: `INF${n}`, title: d.title, subtitle: d.subtitle || null,
-      starts_at: istToIso(d.starts_at), venue_name: d.venue_name || null, venue_city: d.venue_city || null, capacity: d.capacity, status: "draft", registration_open: false }).select("id").single();
+      starts_at: istToIso(d.starts_at), venue_name: d.venue_name || null, venue_city: d.venue_city || null, capacity: d.capacity, status: "draft", registration_open: false,
+      public_name: d.title, public_slug: `inf-${n}`, public_order: n, public_active: false }).select("id").single();
     if (error) fail(error.message);
     const { data: methods, error: methodsError } = await db().from("payment_methods").select("code");
     if (methodsError) fail(methodsError.message);
     const { error: settingsError } = await db().from("payment_settings").insert((methods ?? []).map((m) => ({ edition_id: ed!.id, method_code: m.code, enabled: false, fee_amount: 0 })));
     if (settingsError) fail(settingsError.message);
+    if (sourceId) {
+      const { error: copyError } = await db().rpc("copy_edition_site_content", { p_source: sourceId, p_target: ed!.id });
+      if (copyError) fail(copyError.message);
+    }
     await audit(a.adminId, "edition.created", "edition", ed!.id, null, { code: `INF${n}`, title: d.title });
   });
 }
@@ -284,8 +326,21 @@ async function saveSetting(key: string, value: unknown, auditAction: string, adm
   await audit(adminId, auditAction, "site_settings", key, before?.value ?? null, value);
 }
 
+async function saveEditionSiteSetting(editionCode: string, key: string, value: unknown, action: string, adminId: string) {
+  const { data: edition, error: readError } = await db().from("event_editions").select("id,site_config").eq("code", editionCode).maybeSingle();
+  if (readError) fail(readError.message);
+  if (!edition) throw new Error("edition_not_found");
+  const current = typeof edition.site_config === "object" && edition.site_config !== null ? edition.site_config as Record<string, unknown> : {};
+  const next = { ...current, [key]: value };
+  const { error } = await db().from("event_editions").update({ site_config: next }).eq("id", edition.id);
+  if (error) fail(error.message);
+  await audit(adminId, action, "edition", edition.id, current[key] ?? null, value);
+}
+
 export async function saveContacts(fd: FormData) {
-  await run("/admin/settings/contacts", "Contacts saved. They appear on the site within a minute.", async () => {
+  const editionCode = text(fd, "editionCode");
+  const path = `/admin/settings/contacts${editionCode ? `?edition=${encodeURIComponent(editionCode)}` : ""}`;
+  await run(path, "Contacts saved. They appear on the site within a minute.", async () => {
     const a = await requirePermission("settings.manage");
     const items: { name: string; phone: string; enabled: boolean }[] = [];
     for (let i = 0; i < MAX_CONTACTS; i++) {
@@ -294,19 +349,26 @@ export async function saveContacts(fd: FormData) {
       const c = buildContact(name, phone); if (!c) fail("invalid_input");
       items.push({ name: c!.name, phone: c!.phone, enabled: fd.get(`enabled_${i}`) === "on" });
     }
-    await saveSetting("contacts", { items }, "contacts.updated", a.adminId);
+    if (editionCode) await saveEditionSiteSetting(editionCode, "contacts", { items }, "edition.contacts_updated", a.adminId);
+    else await saveSetting("contacts", { items }, "contacts.updated", a.adminId);
   });
 }
 
 export async function saveDisplaySettings(fd: FormData) {
-  await run("/admin/settings/contacts", "Display options saved.", async () => {
+  const editionCode = text(fd, "editionCode");
+  const path = `/admin/settings/contacts${editionCode ? `?edition=${encodeURIComponent(editionCode)}` : ""}`;
+  await run(path, "Display options saved.", async () => {
     const a = await requirePermission("settings.manage");
-    await saveSetting("display", { show_seats_remaining: fd.get("show_seats_remaining") === "on" }, "display.updated", a.adminId);
+    const value = { show_seats_remaining: fd.get("show_seats_remaining") === "on" };
+    if (editionCode) await saveEditionSiteSetting(editionCode, "display", value, "edition.display_updated", a.adminId);
+    else await saveSetting("display", value, "display.updated", a.adminId);
   });
 }
 
 export async function saveProgramme(fd: FormData) {
-  await run("/admin/content/programme", "Programme saved. It appears on the Programme page within a minute.", async () => {
+  const editionCode = text(fd, "editionCode");
+  const path = `/admin/content/programme${editionCode ? `?edition=${encodeURIComponent(editionCode)}` : ""}`;
+  await run(path, "Programme saved. It appears on the Programme page within a minute.", async () => {
     const a = await requirePermission("content.manage");
     const items = [];
     for (let i = 0; i < MAX_SESSIONS; i++) {
@@ -315,12 +377,16 @@ export async function saveProgramme(fd: FormData) {
       const s = buildSession(row[0], row[1], row[2], row[3]); if (!s) fail("invalid_input");
       items.push(s);
     }
-    await saveSetting("programme", { items }, "programme.updated", a.adminId);
+    const value = { items };
+    if (editionCode) await saveEditionSiteSetting(editionCode, "programme", value, "edition.programme_updated", a.adminId);
+    else await saveSetting("programme", value, "programme.updated", a.adminId);
   });
 }
 
 export async function saveRegistrationForm(fd: FormData) {
-  await run("/admin/content/registration-form", "Registration form saved.", async () => {
+  const editionCode = text(fd, "editionCode");
+  const path = `/admin/content/registration-form${editionCode ? `?edition=${encodeURIComponent(editionCode)}` : ""}`;
+  await run(path, "Registration form saved.", async () => {
     const a = await requirePermission("content.manage");
     const rawConfig = text(fd, "config");
     if (!rawConfig || rawConfig.length > 200_000) fail();
@@ -328,6 +394,18 @@ export async function saveRegistrationForm(fd: FormData) {
     try { value = JSON.parse(rawConfig); } catch { fail(); }
     const parsed = registrationFormConfigSchema.safeParse(value);
     if (!parsed.success) fail();
+
+    if (editionCode) {
+      const { data: edition, error: editionError } = await db().from("event_editions").select("id,site_config").eq("code", editionCode).maybeSingle();
+      if (editionError) fail(editionError.message);
+      if (!edition) throw new Error("edition_not_found");
+      const current = typeof edition.site_config === "object" && edition.site_config !== null ? edition.site_config as Record<string, unknown> : {};
+      const next = { ...current, registration_form: parsed.data };
+      const { error } = await db().from("event_editions").update({ site_config: next }).eq("id", edition.id);
+      if (error) fail(error.message);
+      await audit(a.adminId, "registration_form.updated", "edition", edition.id, current.registration_form ?? null, parsed.data);
+      return;
+    }
 
     const { data: before, error: readError } = await db().from("site_settings").select("value").eq("key", "registration_form").maybeSingle();
     if (readError) fail(readError.message);

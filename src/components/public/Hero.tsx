@@ -11,6 +11,7 @@ import { ButtonLink } from "./Button";
 import { RegistrationGate } from "./RegistrationGate";
 import { getBranding, getRegistrationLegalReady } from "@/modules/content/queries";
 import { mediaUrl } from "@/modules/content/media";
+import type { ActiveEdition } from "@/modules/events/edition-model";
 
 /** Optional official cut-out. Drop the file in public/brand/speaker/; no placeholder person is ever generated. */
 function speakerSrc() {
@@ -20,10 +21,10 @@ function speakerSrc() {
   return null;
 }
 
-export async function Hero() {
-  const edition = await getActiveEdition();
+export async function Hero({ selectedEdition }: { selectedEdition?: ActiveEdition } = {}) {
+  const edition = selectedEdition ?? await getActiveEdition();
   // Admin-uploaded portrait wins; the file in public/brand/speaker/ is the fallback.
-  const b = await getBranding();
+  const b = await getBranding(edition.code);
   const legalReady = await getRegistrationLegalReady();
   const registrationInput = {
     registrationOpen: edition.registrationOpen, startsAt: edition.startsAtIso, endsAt: edition.endsAtIso,
@@ -36,7 +37,7 @@ export async function Hero() {
   return (
     <section className="uae-flag-hero relative overflow-hidden text-charcoal">
       <div aria-hidden className="pointer-events-none absolute -right-40 top-20 h-[32rem] w-[32rem] rounded-full bg-warm blur-3xl" />
-      <svg aria-hidden="true" viewBox="0 0 720 240" className="pointer-events-none absolute bottom-16 right-0 z-0 hidden h-56 w-[42rem] text-[#c6a15b] opacity-20 lg:block">
+      {mediaUrl(b.skyline_path) ? <Image aria-hidden src={mediaUrl(b.skyline_path)!} alt="" width={1200} height={400} className="pointer-events-none absolute bottom-16 right-0 z-0 hidden h-56 w-[42rem] object-contain object-bottom opacity-25 lg:block" /> : <svg aria-hidden="true" viewBox="0 0 720 240" className="pointer-events-none absolute bottom-16 right-0 z-0 hidden h-56 w-[42rem] text-gold opacity-20 lg:block">
         <g fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M0 220h720" />
           <path d="M55 220v-62h44v62m-38-62v-26h32v26m-26-26v-22h20v22m-14-22v-18h8v18" />
@@ -47,7 +48,7 @@ export async function Hero() {
           <path d="M535 220v-82h54v82m-45-82v-24h36v24" />
           <path d="M620 220v-61h42v61m-34-61v-21h26v21" />
         </g>
-      </svg>
+      </svg>}
       <div className="relative z-10 mx-auto grid min-h-[82svh] max-w-6xl items-center gap-8 px-5 pb-10 pt-32 lg:grid-cols-[1fr_0.9fr] lg:gap-14 lg:pb-12">
         <div className="relative z-10">
           <Reveal>
@@ -65,7 +66,7 @@ export async function Hero() {
           </Reveal>
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <RegistrationGate input={registrationInput} compact>
-              <ButtonLink href="/register" variant="home">Reserve your seat</ButtonLink>
+              <ButtonLink href={`/register?edition=${encodeURIComponent(edition.code)}`} variant="home">Reserve your seat</ButtonLink>
             </RegistrationGate>
             <Link href="/programme" className="inline-flex items-center gap-2 rounded-lg border border-crimson/20 px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-charcoal transition hover:bg-warm">
               Explore the programme <span aria-hidden className="text-crimson">→</span>

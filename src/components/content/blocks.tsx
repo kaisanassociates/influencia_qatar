@@ -10,15 +10,15 @@ import { getActiveEdition } from "@/modules/events/active-edition";
 
 export const toVideoProps = (v: Awaited<ReturnType<typeof getVideos>>[number]) => ({ title: v.title, description: v.description, source: v.source, url: v.url, storagePath: v.storage_path, thumbnailPath: v.thumbnail_path });
 
-export async function VideoBlock({ limit = 3, featuredOnly = true }: { limit?: number; featuredOnly?: boolean }) {
-  let vids = await getVideos({ featuredOnly, limit });
-  if (!vids.length && featuredOnly) vids = await getVideos({ limit });
+export async function VideoBlock({ limit = 3, featuredOnly = true, editionId }: { limit?: number; featuredOnly?: boolean; editionId?: string | null }) {
+  let vids = await getVideos({ editionId, featuredOnly, limit });
+  if (!vids.length && featuredOnly) vids = await getVideos({ editionId, limit });
   if (!vids.length) return <EmptyState>Videos will appear here once published.</EmptyState>;
   return <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">{vids.map((v) => <VideoCard key={v.id} v={toVideoProps(v)} />)}</div>;
 }
 
-export async function TestimonialBlock({ limit = 8 }: { limit?: number }) {
-  const t = await getTestimonials({ limit });
+export async function TestimonialBlock({ limit = 8, editionId }: { limit?: number; editionId?: string | null }) {
+  const t = await getTestimonials({ editionId, limit });
   if (!t.length) return <EmptyState>Participant testimonials will be published here after approval.</EmptyState>;
   return <TestimonialCarousel items={t.map((x) => ({ id: x.id, name: x.name, role: [x.designation, x.organization].filter(Boolean).join(", "), feedback: x.feedback, photo: mediaUrl(x.photo_path), rating: x.rating }))} />;
 }

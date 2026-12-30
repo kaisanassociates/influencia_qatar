@@ -9,15 +9,15 @@ import { AnimatedStat } from "@/components/motion/AnimatedStat";
 import { Markdown } from "@/components/content/Markdown";
 import { BlogBlock, EditionsTimeline, GalleryBlock, TestimonialBlock, VideoBlock } from "@/components/content/blocks";
 import { highlights, waLink } from "@/modules/events/site-content";
-import { getActiveEdition } from "@/modules/events/active-edition";
 import { getContacts } from "@/modules/content/queries";
 import { isSectionType, safeHref, type SectionRow } from "@/modules/content/sections";
+import type { ActiveEdition } from "@/modules/events/edition-model";
 
 const Skeleton = () => <div className="h-48 animate-pulse rounded-2xl bg-charcoal/10" />;
 
-export async function HomeSection({ s }: { s: SectionRow }) {
+export async function HomeSection({ s, edition }: { s: SectionRow; edition: ActiveEdition }) {
   if (!isSectionType(s.type)) return null;
-  const [edition, contacts] = await Promise.all([getActiveEdition(), getContacts()]);
+  const contacts = await getContacts(edition.code);
   const c = s.content ?? {};
   const common = { id: s.type, eyebrow: c.eyebrow, title: c.title ?? "" };
   const cta = safeHref(c.cta_href);
@@ -39,17 +39,17 @@ export async function HomeSection({ s }: { s: SectionRow }) {
       return <Section {...common} tone="white"><div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{highlights.map((h, i) => (
         <Reveal key={h.title} delay={i * 0.06}><article className="h-full rounded-2xl border border-crimson/15 bg-warm p-7 transition hover:-translate-y-1 hover:shadow-xl">
           <span className="font-display text-3xl text-crimson">{String(i + 1).padStart(2, "0")}</span><h3 className="mt-3 font-serif text-xl">{h.title}</h3><p className="mt-2 text-charcoal/75">{h.body}</p></article></Reveal>))}</div></Section>;
-    case "video": return <Section {...common}><Suspense fallback={<Skeleton />}><VideoBlock /></Suspense><p className="mt-6"><Link href="/videos" className="font-semibold text-crimson underline underline-offset-4">All videos</Link></p></Section>;
+    case "video": return <Section {...common}><Suspense fallback={<Skeleton />}><VideoBlock editionId={edition.id} /></Suspense><p className="mt-6"><Link href="/videos" className="font-semibold text-crimson underline underline-offset-4">All videos</Link></p></Section>;
     case "editions": return <Section {...common} tone="white"><Suspense fallback={<Skeleton />}><EditionsTimeline /></Suspense></Section>;
-    case "testimonials": return <Section {...common}><Suspense fallback={<Skeleton />}><TestimonialBlock /></Suspense></Section>;
-    case "gallery": return <Section {...common} tone="white"><Suspense fallback={<Skeleton />}><GalleryBlock limit={8} /></Suspense><p className="mt-6"><Link href="/gallery" className="font-semibold text-crimson underline underline-offset-4">Full gallery</Link></p></Section>;
+    case "testimonials":     return <Section {...common}><Suspense fallback={<Skeleton />}><TestimonialBlock editionId={edition.id} /></Suspense></Section>;
+    case "gallery": return <Section {...common} tone="white"><Suspense fallback={<Skeleton />}><GalleryBlock limit={8} editionCode={edition.code} /></Suspense><p className="mt-6"><Link href="/gallery" className="font-semibold text-crimson underline underline-offset-4">Full gallery</Link></p></Section>;
     case "blog": return <Section {...common}><Suspense fallback={<Skeleton />}><BlogBlock /></Suspense><p className="mt-6"><Link href="/blog" className="font-semibold text-crimson underline underline-offset-4">All articles</Link></p></Section>;
     case "contact":
       return <Section {...common} tone="dark"><div className="grid gap-5 sm:grid-cols-3">{contacts.map((ct) => (
         <div key={ct.name} className="rounded-2xl border border-white/20 p-6"><p className="text-xs uppercase tracking-[0.3em] text-gold">{ct.name}</p>
           <a href={`tel:+${ct.wa}`} className="mt-2 block text-xl">{ct.phone}</a>
           <a href={waLink(ct.wa, `Hello, I have a question about ${edition.title} ${edition.editionLabel}.`)} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-sm underline underline-offset-4">Chat on WhatsApp</a></div>))}</div>
-        <div className="mt-12"><ButtonLink href="/register" variant="home">Reserve Your Seat</ButtonLink></div></Section>;
+        <div className="mt-12"><ButtonLink href={`/register?edition=${encodeURIComponent(edition.code)}`} variant="home">Reserve Your Seat</ButtonLink></div></Section>;
     case "text": return <Section {...common}><Reveal><Markdown className="max-w-3xl text-lg text-charcoal/80">{c.body ?? ""}</Markdown></Reveal>{cta && c.cta_label && <div className="mt-8"><ButtonLink href={cta} variant="home" external={!cta.startsWith("/")}>{c.cta_label}</ButtonLink></div>}</Section>;
     case "cta": return <Section {...common} tone="dark">{c.body && <Markdown className="max-w-2xl text-lg text-white/85">{c.body}</Markdown>}{cta && c.cta_label && <div className="mt-8"><ButtonLink href={cta} variant="home" external={!cta.startsWith("/")}>{c.cta_label}</ButtonLink></div>}</Section>;
   }

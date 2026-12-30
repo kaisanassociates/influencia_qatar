@@ -20,9 +20,10 @@ const MESSAGES: Record<string, string> = {
   validation: "Please correct the highlighted fields.",
 };
 
-export function RegistrationForm({ editionTitle, editionLabel, officeWa, formConfig }: {
+export function RegistrationForm({ editionTitle, editionLabel, editionCode, officeWa, formConfig }: {
   editionTitle: string;
   editionLabel: string;
+  editionCode: string;
   officeWa: string | null;
   formConfig: RegistrationFormConfig;
 }) {
@@ -127,6 +128,7 @@ export function RegistrationForm({ editionTitle, editionLabel, officeWa, formCon
     }} className="space-y-6" aria-busy={pending}>
       {state && !state.ok && <p ref={alertRef} tabIndex={-1} role="alert" className="rounded-xl bg-crimson/10 p-4 text-crimson">{MESSAGES[state.code]}{state.code === "rate_limited" && officeWa && <> <a href={waLink(officeWa, "Hello, I am having trouble registering on the website.")} target="_blank" rel="noopener noreferrer" className="font-semibold underline">Open WhatsApp</a></>}</p>}
       <div className="grid gap-6 sm:grid-cols-2">
+        <input type="hidden" name="editionCode" value={editionCode} />
         {formConfig.fields.map(renderField)}
       </div>
 

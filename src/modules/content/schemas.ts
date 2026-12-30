@@ -73,6 +73,7 @@ export const editionCreateSchema = z.object({
   title: txt(160).pipe(z.string().min(2)), subtitle: txt(200),
   starts_at: z.string().optional(), venue_name: txt(160), venue_city: txt(160),
   capacity: z.coerce.number().int().min(0).max(100000),
+  copy_from_edition_id: z.union([z.string().uuid(), z.literal("")]).optional(),
 });
 
 /** Site branding: speaker portrait + logo. Paths must be our own uploads in the branding/ folder (images only). */

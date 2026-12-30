@@ -2,12 +2,14 @@ import type { ReactNode } from "react";
 import { SiteHeader } from "./SiteHeader";
 import { Footer } from "./Footer";
 import { TextReveal } from "@/components/motion/TextReveal";
+import type { ActiveEdition } from "@/modules/events/edition-model";
+import { editionThemeStyle } from "@/modules/events/theme";
 
-export function PageShell({ title, eyebrow, children }: { title: string; eyebrow?: string; children: ReactNode }) {
+export function PageShell({ title, eyebrow, children, selectedEdition }: { title: string; eyebrow?: string; children: ReactNode; selectedEdition?: ActiveEdition }) {
   return (
     <>
-      <SiteHeader />
-      <main id="main" className="dubai-flag-background flex-1">
+      <SiteHeader edition={selectedEdition} />
+      <main id="main" className="dubai-flag-background flex-1" style={selectedEdition ? editionThemeStyle(selectedEdition) : undefined}>
         <div className="relative isolate overflow-hidden bg-[image:var(--gradient-hero)] px-5 pb-20 pt-32 text-white">
           <div className="mx-auto max-w-7xl">
             {eyebrow && <p className="inline-flex rounded-full border border-white/20 bg-white/5 px-4 py-2 text-xs uppercase tracking-[0.22em] text-gold backdrop-blur">{eyebrow}</p>}
@@ -20,7 +22,7 @@ export function PageShell({ title, eyebrow, children }: { title: string; eyebrow
           </div>
         </div>
       </main>
-      <Footer />
+      <Footer selectedEdition={selectedEdition} />
     </>
   );
 }
