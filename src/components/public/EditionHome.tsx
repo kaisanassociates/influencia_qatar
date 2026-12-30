@@ -12,7 +12,6 @@ import type { ActiveEdition } from "@/modules/events/edition-model";
 import styles from "./HomePage.module.css";
 
 export async function EditionHome({ edition }: { edition: ActiveEdition }) {
-  if (!edition.id) notFound();
   const sections = (await getSections(edition.id)).filter((s) => s.status === "published").sort((a, b) => a.sort_order - b.sort_order);
   const homeNav = [
     { type: "highlights", href: "#highlights", label: "What you get" },
