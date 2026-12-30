@@ -18,6 +18,28 @@ import { legalPagesState } from "./readiness";
 import { legalReady } from "./readiness-checks";
 
 const db = () => createAdminClient();
+const adminScopeErrorMessage = (error: { code: string; message: string }) => {
+  const missingSchema = ["PGRST202", "PGRST205", "42883", "42P01"].includes(error.code)
+    && /set_admin_access_scope|admin_edition_assignments/i.test(error.message);
+  return missingSchema ? "admin_scope_migration_required" : error.message;
+};
+async function activeEditionIds(ids: string[]) {
+  const uniqueIds = [...new Set(ids)];
+  if (!uniqueIds.length) return [];
+  const { data, error } = await db().from("event_editions").select("id").eq("status", "active").in("id", uniqueIds);
+  if (error) throw new Error(error.message);
+  if ((data ?? []).length !== uniqueIds.length) throw new Error("inactive_edition_assignment");
+  return uniqueIds;
+}
+async function inactiveAssignedEditionIds(adminId: string) {
+  const { data: assignments, error } = await db().from("admin_edition_assignments").select("edition_id").eq("admin_user_id", adminId);
+  if (error) throw new Error(adminScopeErrorMessage(error));
+  const ids = (assignments ?? []).map((assignment) => assignment.edition_id);
+  if (!ids.length) return [];
+  const { data, error: editionsError } = await db().from("event_editions").select("id").in("id", ids).neq("status", "active");
+  if (editionsError) throw new Error(editionsError.message);
+  return (data ?? []).map((edition) => edition.id);
+}
 async function removePurgedProofs(paths: string[]) {
   const client = db();
   for (let i = 0; i < paths.length; i += 100) {
@@ -371,25 +393,30 @@ export async function createAdminUser(fd: FormData) {
   await run("/admin/admins", "Administrator created. Share the temporary password securely.", async () => {
     const a = await requirePermission("admins.manage");
     const p = adminUserSchema.safeParse({ ...Object.fromEntries(fd), edition_ids: fd.getAll("edition_ids") });
-    if (!p.success) throw new Error("invalid_input");
+    if (!p.success) throw new Error(p.error.issues.some((issue) => issue.message === "edition_assignment_required") ? "edition_assignment_required" : "invalid_input");
+    const editionIds = p.data.role === "super_admin" ? [] : await activeEditionIds(p.data.edition_ids);
     const { data, error } = await db().auth.admin.createUser({ email: p.data.email, password: p.data.password, email_confirm: true });
-    if (error || !data.user) throw new Error(error?.message ?? "create_failed");
+    if (error || !data.user) {
+      const message = error?.message ?? "";
+      if (/already registered|already exists|user exists/i.test(message)) throw new Error("admin_email_exists");
+      throw new Error("admin_create_failed");
+    }
     const { data: admin, error: adminError } = await db().from("admin_users")
       .insert({ auth_user_id: data.user.id, role_code: p.data.role, display_name: p.data.display_name }).select("id").single();
     if (adminError || !admin) {
       const { error: cleanupError } = await db().auth.admin.deleteUser(data.user.id);
-      if (cleanupError) throw new Error(`create_rollback_failed:${cleanupError.message}`);
-      throw new Error(adminError?.message ?? "create_failed");
+      if (cleanupError) throw new Error("admin_create_rollback_failed");
+      throw new Error(adminError?.code === "23505" ? "admin_email_exists" : "admin_create_failed");
     }
     const { error: scopeError } = await db().rpc("set_admin_access_scope", {
       p_admin_id: admin.id, p_role: p.data.role, p_active: true,
-      p_edition_ids: p.data.role === "super_admin" ? [] : p.data.edition_ids,
+      p_edition_ids: editionIds,
     });
     if (scopeError) {
       const { error: deleteAdminError } = await db().from("admin_users").delete().eq("id", admin.id);
       const { error: deleteAuthError } = await db().auth.admin.deleteUser(data.user.id);
-      if (deleteAdminError || deleteAuthError) throw new Error("create_rollback_failed");
-      throw new Error(scopeError.message);
+      if (deleteAdminError || deleteAuthError) throw new Error("admin_create_rollback_failed");
+      throw new Error(adminScopeErrorMessage(scopeError));
     }
     await audit(a.adminId, "admin.created", "admin_user", data.user.id, null, { email: p.data.email, role: p.data.role });
   });
@@ -401,15 +428,22 @@ export async function updateAdminUser(fd: FormData) {
       ...Object.fromEntries(fd), id: text(fd, "id"), active: text(fd, "active") === "on",
       edition_ids: fd.getAll("edition_ids"),
     });
-    if (!parsed.success) throw new Error("invalid_input");
+    if (!parsed.success) throw new Error(parsed.error.issues.some((issue) => issue.message === "edition_assignment_required") ? "edition_assignment_required" : "invalid_input");
+    let editionIds: string[] = [];
+    if (parsed.data.role !== "super_admin") {
+      const retainedInactiveIds = await inactiveAssignedEditionIds(parsed.data.id);
+      const retainedInactive = new Set(retainedInactiveIds);
+      const requestedActiveIds = parsed.data.edition_ids.filter((id) => !retainedInactive.has(id));
+      editionIds = [...new Set([...await activeEditionIds(requestedActiveIds), ...retainedInactiveIds])];
+    }
     const { data: before, error: beforeError } = await db().from("admin_users").select("role_code,active").eq("id", parsed.data.id).maybeSingle();
     if (beforeError) throw new Error(beforeError.message);
     if (!before) throw new Error("admin_not_found");
     const { error } = await db().rpc("set_admin_access_scope", {
       p_admin_id: parsed.data.id, p_role: parsed.data.role, p_active: parsed.data.active,
-      p_edition_ids: parsed.data.role === "super_admin" ? [] : parsed.data.edition_ids,
+      p_edition_ids: editionIds,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(adminScopeErrorMessage(error));
     await audit(a.adminId, "admin.updated", "admin_user", parsed.data.id, before, {
       role: parsed.data.role, active: parsed.data.active, edition_ids: parsed.data.edition_ids,
     });
