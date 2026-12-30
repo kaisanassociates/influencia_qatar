@@ -84,7 +84,7 @@ export const adminUserSchema = z.object({
   edition_ids: z.array(z.string().uuid()).max(200),
 }).superRefine((value, ctx) => {
   if (value.role !== "super_admin" && value.edition_ids.length === 0) {
-    ctx.addIssue({ code: "custom", path: ["edition_ids"], message: "Assign at least one edition" });
+    ctx.addIssue({ code: "custom", path: ["edition_ids"], message: "edition_assignment_required" });
   }
 });
 
@@ -95,7 +95,7 @@ export const adminAccessScopeSchema = z.object({
   edition_ids: z.array(z.string().uuid()).max(200),
 }).superRefine((value, ctx) => {
   if (value.role !== "super_admin" && value.edition_ids.length === 0) {
-    ctx.addIssue({ code: "custom", path: ["edition_ids"], message: "Assign at least one edition" });
+    ctx.addIssue({ code: "custom", path: ["edition_ids"], message: "edition_assignment_required" });
   }
 });
 

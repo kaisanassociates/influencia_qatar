@@ -74,7 +74,9 @@ describe("settings validation", () => {
     expect(adminUserSchema.parse(base).email).toBe("a@x.com");
     expect(adminUserSchema.safeParse({ ...base, password: "short" }).success).toBe(false);
     expect(adminUserSchema.safeParse({ ...base, role: "root" }).success).toBe(false);
-    expect(adminUserSchema.safeParse({ ...base, edition_ids: [] }).success).toBe(false);
+    const unassigned = adminUserSchema.safeParse({ ...base, edition_ids: [] });
+    expect(unassigned.success).toBe(false);
+    if (!unassigned.success) expect(unassigned.error.issues.some((issue) => issue.message === "edition_assignment_required")).toBe(true);
     expect(adminUserSchema.safeParse({ ...base, role: "super_admin", edition_ids: [] }).success).toBe(true);
   });
   it("referral codes require a safe code, positive offer and finite use count", () => {
