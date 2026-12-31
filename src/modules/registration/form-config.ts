@@ -1,5 +1,7 @@
 import { z } from "zod";
+import type { CountryCode } from "libphonenumber-js/min";
 import { CATEGORIES } from "./categories";
+import { DEFAULT_PHONE_COUNTRY, isPhoneCountryCode } from "./phone-countries";
 
 export const REGISTRATION_QUESTION_TYPES = [
   "short_answer",
@@ -31,6 +33,7 @@ export interface RegistrationFormField {
 
 export interface RegistrationFormConfig {
   fields: RegistrationFormField[];
+  default_phone_country?: CountryCode;
 }
 
 const BUILTIN_FIELDS: RegistrationFormField[] = [
@@ -48,6 +51,7 @@ const BUILTIN_FIELDS: RegistrationFormField[] = [
 
 export const DEFAULT_REGISTRATION_FORM: RegistrationFormConfig = {
   fields: BUILTIN_FIELDS.map((field) => ({ ...field, ...(field.options ? { options: field.options.map((option) => ({ ...option })) } : {}) })),
+  default_phone_country: DEFAULT_PHONE_COUNTRY,
 };
 
 export const BUILTIN_REGISTRATION_FIELDS = BUILTIN_FIELDS;
@@ -97,6 +101,7 @@ const builtinKinds: Record<string, RegistrationFieldKind> = {
 
 export const registrationFormConfigSchema = z.object({
   fields: z.array(fieldSchema).min(1).max(50),
+  default_phone_country: z.custom<CountryCode>(isPhoneCountryCode).default(DEFAULT_PHONE_COUNTRY),
 }).strict().superRefine(({ fields }, ctx) => {
   const byKey = new Map<string, RegistrationFormField>();
   fields.forEach((field, index) => {

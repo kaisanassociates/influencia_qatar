@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { btn, btnGhost, Card, field } from "@/components/admin/ui";
 import { saveRegistrationForm } from "@/modules/content/actions";
+import { DEFAULT_PHONE_COUNTRY, isPhoneCountryCode, PHONE_COUNTRIES } from "@/modules/registration/phone-countries";
 import {
   BUILTIN_REGISTRATION_FIELDS,
   REGISTRATION_QUESTION_TYPES,
@@ -37,12 +38,14 @@ function copyField(field: RegistrationFormField): RegistrationFormField {
 
 export function RegistrationFormEditor({ initialConfig, editionCode }: { initialConfig: RegistrationFormConfig; editionCode?: string }) {
   const [fields, setFields] = useState(() => initialConfig.fields.map(copyField));
+  const [defaultPhoneCountry, setDefaultPhoneCountry] = useState(() =>
+    isPhoneCountryCode(initialConfig.default_phone_country) ? initialConfig.default_phone_country : DEFAULT_PHONE_COUNTRY);
   const [questionType, setQuestionType] = useState<RegistrationQuestionType>("short_answer");
   const [builtinKey, setBuiltinKey] = useState("");
   const editable = fields;
   const missingBuiltins = BUILTIN_REGISTRATION_FIELDS.filter((item) => !fields.some((current) => current.key === item.key));
   const contactFields = fields.filter((item) => CONTACT_KEYS.has(item.key));
-  const validation = registrationFormConfigSchema.safeParse({ fields });
+  const validation = registrationFormConfigSchema.safeParse({ fields, default_phone_country: defaultPhoneCountry });
 
   const updateField = (key: string, patch: Partial<RegistrationFormField>) => {
     setFields((current) => current.map((item) => item.key === key ? { ...item, ...patch } : item));
@@ -114,7 +117,23 @@ export function RegistrationFormEditor({ initialConfig, editionCode }: { initial
   return (
     <form action={saveRegistrationForm} className="space-y-5">
       {editionCode && <input type="hidden" name="editionCode" value={editionCode} />}
-      <input type="hidden" name="config" value={JSON.stringify({ fields })} readOnly />
+      <input type="hidden" name="config" value={JSON.stringify({ fields, default_phone_country: defaultPhoneCountry })} readOnly />
+      <Card title="Phone number country">
+        <p className="mb-3 text-sm text-charcoal/70">Choose the country and calling code preselected for phone fields in this edition. Participants can change it on the registration form.</p>
+        <label className="block max-w-xl text-sm">Default country
+          <select
+            aria-label="Default phone country"
+            value={defaultPhoneCountry}
+            onChange={(event) => {
+              if (isPhoneCountryCode(event.target.value)) setDefaultPhoneCountry(event.target.value);
+            }}
+            className={`${field} mt-1`}
+          >
+            {PHONE_COUNTRIES.map(({ country, name, callingCode }) =>
+              <option key={country} value={country}>{name} ({callingCode})</option>)}
+          </select>
+        </label>
+      </Card>
       <Card title="Add a question">
         <p className="mb-4 text-sm text-charcoal/70">Add a built-in registration field again or create a custom question. Answers are saved with the registration and shown in admin and CSV exports.</p>
         <div className="flex flex-wrap gap-3">

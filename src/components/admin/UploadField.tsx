@@ -6,7 +6,7 @@ import { requestUpload } from "@/modules/content/actions";
 import { MEDIA_BUCKET, mediaUrl, type UploadKind } from "@/modules/content/media";
 
 const ERR: Record<string, string> = { type: "That file type isn’t allowed.", size: "That file is too large.", empty: "The file is empty.", forbidden: "Not allowed.", unavailable: "Upload failed. Try again." };
-const ACCEPT: Record<UploadKind, string> = { image: "image/jpeg,image/png,image/webp,image/avif", video: "video/mp4,video/webm" };
+const ACCEPT: Record<UploadKind, string> = { image: "image/jpeg,image/png,image/webp,image/avif", video: "video/mp4,video/webm", brochure: "application/pdf" };
 
 /** Uploads straight from the browser to Storage using a one-time signed URL issued after a permission check. */
 export function UploadField({ name, kind = "image", folder, label, initial }: { name: string; kind?: UploadKind; folder: string; label: string; initial?: string | null }) {

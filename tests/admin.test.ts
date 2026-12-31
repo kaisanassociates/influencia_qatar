@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { summarizePayments, summarizeRegistrations } from "@/modules/admin/stats";
 import { csvCell, toCsv } from "@/modules/admin/csv";
-import { adminUserSchema, editionSettingsSchema, isoToIstInput, istToIso, paymentSettingsSchema, referralCodeSchema, registrationReferenceSettingsSchema } from "@/modules/admin/schemas";
+import { adminUserSchema, editionSettingsSchema, editionSiteConfigSchema, isoToIstInput, istToIso, paymentSettingsSchema, referralCodeSchema, registrationReferenceSettingsSchema } from "@/modules/admin/schemas";
 import { can, PERMISSIONS, ROLE_PERMISSIONS } from "@/lib/rbac";
 
 describe("dashboard stats", () => {
@@ -60,6 +60,18 @@ describe("settings validation", () => {
     expect(editionSettingsSchema.safeParse({ ...base, capacity: "-1" }).success).toBe(false);
     expect(editionSettingsSchema.safeParse({ ...base, whatsapp_group_url: "https://evil.example/x" }).success).toBe(false);
     expect(editionSettingsSchema.safeParse({ ...base, whatsapp_group_url: "https://chat.whatsapp.com/AbC123" }).success).toBe(true);
+  });
+  it("edition appearance only accepts PDF brochures in the edition folder", () => {
+    const base = {
+      editionId: "00000000-0000-4000-8000-000000000000", code: "INF1",
+      primary: "#c8102e", secondary: "#a50d26", deep: "#2b0a10", surface: "#fff1f3",
+      text: "#2b0a10", accent: "#c8102e", gradient_start: "#8e0b20", gradient_end: "#c8102e",
+      pattern_type: "none", pattern_color: "#c8102e", pattern_size: "24",
+      logo_path: "", logo_alt: "", speaker_path: "", speaker_alt: "", speaker_style: "cutout",
+      flag_path: "", skyline_path: "",
+    };
+    expect(editionSiteConfigSchema.safeParse({ ...base, brochure_path: "editions/3f2a9c1e-5b7d-4e8a-9c3f-1a2b3c4d5e6f.pdf" }).success).toBe(true);
+    expect(editionSiteConfigSchema.safeParse({ ...base, brochure_path: "branding/3f2a9c1e-5b7d-4e8a-9c3f-1a2b3c4d5e6f.pdf" }).success).toBe(false);
   });
   it("payment settings: validates UPI id, bank details, fee, currency", () => {
     const base = { fee_amount: "1000", currency: "inr", verification_mode: "manual" };

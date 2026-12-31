@@ -1,5 +1,6 @@
 import { edition as fallback } from "./site-content";
 import { defaultEndIso, formatDay, formatLongDate, formatMonthYearShort, formatWeekday } from "./timing";
+import { isSafeEditionBrochurePath } from "@/modules/content/media";
 
 /** The columns of event_editions the public site may read (see migration 0017 for the column grant). */
 export interface EditionRow {
@@ -15,6 +16,7 @@ export interface EditionSiteConfig {
   contacts?: unknown;
   display?: unknown;
   programme?: unknown;
+  brochure_path?: string;
   theme: { primary: string; secondary: string; deep: string; surface: string; text: string; accent: string; gradient_start: string; gradient_end: string };
   pattern: { type: "none" | "dots" | "waves" | "grid" | "flag-edge"; color: string; size: number };
 }
@@ -38,6 +40,7 @@ function siteConfig(value: unknown): EditionSiteConfig {
   const b = typeof v.branding === "object" && v.branding !== null ? v.branding as Record<string, unknown> : {};
   const t = typeof v.theme === "object" && v.theme !== null ? v.theme as Record<string, unknown> : {};
   const p = typeof v.pattern === "object" && v.pattern !== null ? v.pattern as Record<string, unknown> : {};
+  const brochurePath = path(v.brochure_path);
   const patternType = ["none", "dots", "waves", "grid", "flag-edge"].includes(String(p.type))
     ? p.type as EditionSiteConfig["pattern"]["type"] : base.pattern.type;
   return {
@@ -54,6 +57,7 @@ function siteConfig(value: unknown): EditionSiteConfig {
     contacts: v.contacts,
     display: v.display,
     programme: v.programme,
+    ...(isSafeEditionBrochurePath(brochurePath) ? { brochure_path: brochurePath } : {}),
     theme: {
       primary: color(t.primary, base.theme.primary), secondary: color(t.secondary, base.theme.secondary),
       deep: color(t.deep, base.theme.deep), surface: color(t.surface, base.theme.surface), text: color(t.text, base.theme.text),
