@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import PhoneInput from "react-phone-number-input";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/browser";
 import { requestRegistrationImageUpload, submitRegistration, type RegisterState } from "@/modules/registration/actions";
@@ -39,6 +40,7 @@ export function RegistrationForm({ editionTitle, editionLabel, editionCode, offi
 }) {
   const [state, action, pending] = useActionState<RegisterState, FormData>(submitRegistration, null);
   const [contact, setContact] = useState("");
+  const [phoneNumbers, setPhoneNumbers] = useState<Record<string, string | undefined>>({});
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const alertRef = useRef<HTMLParagraphElement>(null);
@@ -64,7 +66,17 @@ export function RegistrationForm({ editionTitle, editionLabel, editionCode, offi
       case "email":
         return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}><input {...sel(item.key)} type="email" autoComplete="email" required={item.required} /></Field>;
       case "phone":
-        return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}><input {...sel(item.key)} type="tel" inputMode="tel" autoComplete={item.key === "mobile" ? "tel" : "off"} required={item.required} /></Field>;
+        return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}>
+          <PhoneInput
+            defaultCountry="IN"
+            international
+            countryCallingCodeEditable={false}
+            value={phoneNumbers[item.key]}
+            onChange={(value) => setPhoneNumbers((current) => ({ ...current, [item.key]: value }))}
+            countrySelectProps={{ "aria-label": `Select country calling code for ${item.label}` }}
+            numberInputProps={{ ...sel(item.key), type: "tel", inputMode: "tel", autoComplete: item.key === "mobile" ? "tel" : "off", required: item.required }}
+          />
+        </Field>;
       case "short_answer":
         return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}>
           <input {...sel(item.key)} autoComplete={item.key === "full_name" ? "name" : item.key === "organization" ? "organization" : item.key === "designation" ? "organization-title" : item.key === "city" ? "address-level2" : "off"}
@@ -147,6 +159,9 @@ export function RegistrationForm({ editionTitle, editionLabel, editionCode, offi
       setUploadError(null);
       const fd = new FormData(ev.currentTarget);
       try {
+        for (const item of formConfig.fields) {
+          if (item.kind === "phone") fd.set(item.key, phoneNumbers[item.key] ?? "");
+        }
         for (const item of formConfig.fields) {
           if (item.kind !== "image_upload") continue;
           const image = fd.get(item.key);

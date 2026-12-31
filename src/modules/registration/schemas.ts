@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isPossiblePhoneNumber } from "react-phone-number-input";
 
 import { CATEGORIES } from "./categories";
 import type { RegistrationFormConfig } from "./form-config";
@@ -12,13 +13,13 @@ export function clean(s: string): string {
   return s.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
 }
 
-/** Normalise to +<digits>. 10-digit Indian mobiles (6–9…) get +91. Returns null if invalid. */
+/** Normalise to +<digits>. 10-digit Indian mobiles (6–9…) get +91. */
 export function normalizePhone(raw: string): string | null {
   const digits = raw.replace(/[^\d+]/g, "");
   if (/^[6-9]\d{9}$/.test(digits)) return `+91${digits}`;
   if (/^0[6-9]\d{9}$/.test(digits)) return `+91${digits.slice(1)}`;
   if (/^\+?91[6-9]\d{9}$/.test(digits)) return `+91${digits.replace(/^\+?91/, "")}`;
-  if (/^\+[1-9]\d{9,14}$/.test(digits)) return digits;
+  if (/^\+[1-9]\d{6,14}$/.test(digits) && isPossiblePhoneNumber(digits)) return digits;
   return null;
 }
 

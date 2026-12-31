@@ -36,8 +36,8 @@ export interface RegistrationFormConfig {
 const BUILTIN_FIELDS: RegistrationFormField[] = [
   { key: "full_name", kind: "short_answer", label: "Full name", hint: "", required: true },
   { key: "email", kind: "email", label: "Email", hint: "", required: true },
-  { key: "mobile", kind: "phone", label: "Mobile number", hint: "10-digit Indian number or with country code", required: true },
-  { key: "whatsapp", kind: "phone", label: "WhatsApp number", hint: "Leave blank if same as mobile", required: false },
+  { key: "mobile", kind: "phone", label: "Mobile number", hint: "Choose a country code and enter your number", required: true },
+  { key: "whatsapp", kind: "phone", label: "WhatsApp number", hint: "Choose a country code; leave blank if same as mobile", required: false },
   { key: "organization", kind: "short_answer", label: "Organization / institution", hint: "", required: true },
   { key: "designation", kind: "short_answer", label: "Designation", hint: "", required: true },
   { key: "department", kind: "short_answer", label: "Department / industry", hint: "", required: true },

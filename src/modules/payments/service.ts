@@ -41,7 +41,7 @@ export interface Deps { reg: Pick<RegistrationRepository, "findForStatus">; pay:
 /** Only these keys of a method's config are ever sent to the browser. */
 const PUBLIC_KEYS: Record<string, string[]> = {
   upi: ["upi_id", "payee_name", "instructions"], upi_qr: ["upi_id", "payee_name", "instructions"],
-  bank_transfer: ["account_name", "account_number", "ifsc", "bank_name", "branch", "instructions"],
+  bank_transfer: ["account_number", "iban", "bank_name", "account_name", "branch", "swift_code", "ifsc", "instructions"],
   venue: ["instructions"], razorpay: ["instructions"],
 };
 export function publicConfig(code: string, config: Record<string, unknown>) {
