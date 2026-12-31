@@ -39,7 +39,7 @@ export const errMsg = (e: unknown) => {
     legal_pages_required: "Publish the Privacy Policy and Terms pages (Content → Pages) before opening registration.",
     already_checked_in: "Already checked in.", email_not_configured: "Email isn’t configured yet — set EMAIL_PROVIDER_API_KEY and EMAIL_FROM on the server.", not_eligible: "Not eligible under the attendance rule.",
     delete_confirmation_required: "Type DELETE exactly to confirm this irreversible action.",
-    payment_proof_cleanup_pending: "Participant data was deleted, but payment-proof files remain queued for cleanup. Use the cleanup option on the Participants page.",
+    payment_proof_cleanup_pending: "Participant data was deleted, but uploaded files remain queued for cleanup. Use the file-cleanup option on the Participants page.",
     participant_not_found: "Participant was not found or has already been deleted.",
   };
   return Object.entries(known).find(([k]) => m.includes(k))?.[1] ?? "Something went wrong. Please try again.";

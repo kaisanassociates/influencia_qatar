@@ -7,6 +7,7 @@ import {
   type RegistrationFormField,
 } from "@/modules/registration/form-config";
 import { parseRegistrationSubmission } from "@/modules/registration/schemas";
+import { checkRegistrationImage, isSafeRegistrationImagePath, REGISTRATION_IMAGE_MAX_BYTES, validateRegistrationImage } from "@/modules/registration/image-upload";
 
 const cloneFields = () => DEFAULT_REGISTRATION_FORM.fields.map((field) => ({
   ...field,
@@ -35,6 +36,34 @@ describe("registration form configuration", () => {
 
     expect(registrationFormConfigSchema.safeParse({ fields }).success).toBe(true);
     expect(parseRegistrationFormConfig({ fields }).fields.some((field) => field.key === question.key)).toBe(true);
+  });
+
+  it("supports optional and required image upload questions with safe storage paths", () => {
+    const config: RegistrationFormConfig = {
+      fields: [
+        { key: "full_name", kind: "short_answer", label: "Full name", hint: "", required: true },
+        { key: "email", kind: "email", label: "Email", hint: "", required: true },
+        { key: "custom_12345678", kind: "image_upload", label: "Upload a photo", hint: "", required: true },
+      ],
+    };
+    const submission = { full_name: "A Participant", email: "person@example.com", consent: "on", custom_12345678: "INF4/123e4567-e89b-12d3-a456-426614174000.png" };
+    expect(registrationFormConfigSchema.safeParse(config).success).toBe(true);
+    expect(parseRegistrationSubmission(submission, config)).toMatchObject({
+      success: true, data: { custom_answers: { custom_12345678: submission.custom_12345678 } },
+    });
+    expect(parseRegistrationSubmission({ ...submission, custom_12345678: "../private/image.png" }, config))
+      .toMatchObject({ success: false, fieldErrors: { custom_12345678: ["Upload a valid image"] } });
+    expect(isSafeRegistrationImagePath(submission.custom_12345678, "INF4")).toBe(true);
+    expect(isSafeRegistrationImagePath(submission.custom_12345678, "INF3")).toBe(false);
+  });
+
+  it("checks image MIME and size and validates uploaded file signatures", () => {
+    expect(checkRegistrationImage("image/png", REGISTRATION_IMAGE_MAX_BYTES)).toMatchObject({ ok: true, ext: "png" });
+    expect(checkRegistrationImage("image/gif", 100)).toMatchObject({ ok: false, reason: "type" });
+    expect(checkRegistrationImage("image/jpeg", REGISTRATION_IMAGE_MAX_BYTES + 1)).toMatchObject({ ok: false, reason: "size" });
+    expect(validateRegistrationImage(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])))
+      .toMatchObject({ ok: true, mime: "image/png", ext: "png" });
+    expect(validateRegistrationImage(new TextEncoder().encode("<svg></svg>"))).toMatchObject({ ok: false, reason: "type" });
   });
 
   it("allows removing optional built-ins while retaining a required contact", () => {
