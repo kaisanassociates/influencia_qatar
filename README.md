@@ -17,12 +17,13 @@ npm run dev
 SQL migrations live in `supabase/migrations` (apply in order, via Supabase CLI `supabase db push` or the SQL editor on a **non-production** project first).
 `supabase/tests/db_smoke.sql` verifies registration IDs, referral use limits, capacity, duplicate prevention and RLS on a scratch database.
 Admins can add optional or required image-upload questions in the registration form builder. Participant images are stored privately, limited to JPG/PNG/WebP up to 5 MB, and available to authorized registration staff.
+Registration mobile and WhatsApp fields include an international country-code selector; numbers are validated and stored in international format.
 
 ## Rules
 No secrets in Git. Production deploys and destructive DB changes need explicit human approval.
 
 ## Payments
-Methods and fees are configured per edition under **Admin → Payment settings**. Super admins can create fixed-amount referral offers under **Admin → Referral codes**; each code has a maximum use count and can be redeemed once per participant.
+Methods, fees, and bank-transfer details (account number, IBAN, bank/account names, branch, and SWIFT code) are configured per edition under **Admin → Payment settings**. IFSC remains available for India. Super admins can create fixed-amount referral offers under **Admin → Referral codes**; each code has a maximum use count and can be redeemed once per participant.
 Each edition has its own configurable registration ID prefix and digit width under **Admin → Registration ID format**; existing IDs remain unchanged and references stay unique across events. Older references remain valid for status lookup.
 Finance admins can record manual advance receipts against an agreed total. An advance reserves a seat but does not confirm the participant; checkout collects only the remaining balance, and approval requires the full agreed amount to be received.
 UPI/bank/venue need no gateway. Razorpay appears only when `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` are set (use **test** keys in development).

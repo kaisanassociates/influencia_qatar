@@ -371,7 +371,7 @@ export async function savePaymentSettings(fd: FormData) {
     if (!p.success) throw new Error("invalid_input");
     const d = p.data;
     const { data: cur } = await db().from("payment_settings").select("*").eq("edition_id", editionId).eq("method_code", method).maybeSingle();
-    const config = Object.fromEntries(Object.entries({ upi_id: d.upi_id, payee_name: d.payee_name, instructions: d.instructions, account_name: d.account_name, account_number: d.account_number, ifsc: d.ifsc, bank_name: d.bank_name, branch: d.branch }).filter(([, v]) => v));
+    const config = Object.fromEntries(Object.entries({ upi_id: d.upi_id, payee_name: d.payee_name, instructions: d.instructions, account_name: d.account_name, account_number: d.account_number, iban: d.iban, swift_code: d.swift_code, ifsc: d.ifsc, bank_name: d.bank_name, branch: d.branch }).filter(([, v]) => v));
     const discounts = d.discount_label && d.discount_type && d.discount_value ? [{ label: d.discount_label, type: d.discount_type, value: d.discount_value, ...(d.discount_until ? { valid_until: istToIso(d.discount_until) } : {}) }] : [];
     if (d.enabled && method.startsWith("upi") && !config.upi_id) throw new Error("invalid_input");
     const row = { edition_id: editionId, method_code: method, enabled: d.enabled, fee_amount: d.fee_amount, currency: d.currency, deadline: istToIso(d.deadline), verification_mode: d.verification_mode, config, discounts, version: (cur?.version ?? 0) + 1, updated_at: new Date().toISOString() };

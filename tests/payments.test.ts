@@ -6,7 +6,7 @@ import { buildUpiUri, isValidUpiId } from "@/modules/payments/upi";
 import { createOrder, verifyCheckoutSignature, verifyWebhookSignature } from "@/modules/payments/razorpay";
 import {
   adminRecordRefund, adminRejectPayment, adminVerifyPayment, choosePayment, confirmRazorpay, getPaymentView, handleRazorpayWebhook, redeemReferralCode,
-  PermissionError, startRazorpay, submitProof, type Deps, type MethodSetting, type PaymentRepository, type PaymentRow,
+  PermissionError, publicConfig, startRazorpay, submitProof, type Deps, type MethodSetting, type PaymentRepository, type PaymentRow,
 } from "@/modules/payments/service";
 import type { StatusRecord } from "@/modules/registration/service";
 
@@ -106,6 +106,15 @@ describe("razorpay crypto", () => {
 });
 
 describe("public payment flow", () => {
+  it("exposes international bank-transfer details without exposing unapproved config", () => {
+    expect(publicConfig("bank_transfer", {
+      account_number: "1234567890", iban: "GB82WEST12345698765432", bank_name: "Example Bank", account_name: "Example Ltd",
+      branch: "Central", swift_code: "DEUTDEFF", ifsc: "EXAM0001234", private_note: "do not expose",
+    })).toEqual({
+      account_number: "1234567890", iban: "GB82WEST12345698765432", bank_name: "Example Bank", account_name: "Example Ltd",
+      branch: "Central", swift_code: "DEUTDEFF", ifsc: "EXAM0001234",
+    });
+  });
   it("hides razorpay when unconfigured and never exposes non-whitelisted config", async () => {
     const r = await getPaymentView(creds, deps(repo()));
     if (!r.ok) throw new Error("x");

@@ -35,6 +35,8 @@ describe("schemas", () => {
     expect(normalizePhone("+91 98765-43210")).toBe("+919876543210");
     expect(normalizePhone("09876543210")).toBe("+919876543210");
     expect(normalizePhone("+14155550123")).toBe("+14155550123");
+    expect(normalizePhone("+974 5512 3456")).toBe("+97455123456");
+    expect(normalizePhone("+974 123")).toBeNull();
     expect(normalizePhone("12345")).toBeNull();
   });
   it("cleans and lowercases valid input", () => {

@@ -61,12 +61,15 @@ describe("settings validation", () => {
     expect(editionSettingsSchema.safeParse({ ...base, whatsapp_group_url: "https://evil.example/x" }).success).toBe(false);
     expect(editionSettingsSchema.safeParse({ ...base, whatsapp_group_url: "https://chat.whatsapp.com/AbC123" }).success).toBe(true);
   });
-  it("payment settings: validates UPI id, IFSC, fee, currency", () => {
+  it("payment settings: validates UPI id, bank details, fee, currency", () => {
     const base = { fee_amount: "1000", currency: "inr", verification_mode: "manual" };
     expect(paymentSettingsSchema.parse(base).currency).toBe("INR");
     expect(paymentSettingsSchema.safeParse({ ...base, upi_id: "bad" }).success).toBe(false);
     expect(paymentSettingsSchema.safeParse({ ...base, upi_id: "a.b@okbank" }).success).toBe(true);
     expect(paymentSettingsSchema.safeParse({ ...base, ifsc: "XYZ" }).success).toBe(false);
+    expect(paymentSettingsSchema.parse({ ...base, iban: "gb82 west 1234 5698 7654 32", swift_code: "deutdeff" })).toMatchObject({ iban: "GB82WEST12345698765432", swift_code: "DEUTDEFF" });
+    expect(paymentSettingsSchema.safeParse({ ...base, iban: "invalid" }).success).toBe(false);
+    expect(paymentSettingsSchema.safeParse({ ...base, swift_code: "bad" }).success).toBe(false);
     expect(paymentSettingsSchema.safeParse({ ...base, fee_amount: "-5" }).success).toBe(false);
   });
   it("admin user: requires a strong-enough password and valid role", () => {

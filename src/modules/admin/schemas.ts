@@ -70,6 +70,8 @@ export const paymentSettingsSchema = z.object({
   upi_id: z.string().optional().transform((v) => (v ?? "").trim()).refine((v) => v === "" || isValidUpiId(v), "Invalid UPI ID"),
   payee_name: txt(100), instructions: longText(1500),
   account_name: txt(120), account_number: z.string().optional().transform((v) => (v ?? "").replace(/\s/g, "")).refine((v) => v === "" || /^\d{6,24}$/.test(v), "Invalid account number"),
+  iban: z.string().optional().transform((v) => (v ?? "").replace(/\s/g, "").toUpperCase()).refine((v) => v === "" || /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(v), "Invalid IBAN"),
+  swift_code: z.string().optional().transform((v) => (v ?? "").trim().toUpperCase()).refine((v) => v === "" || /^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}(?:[A-Z0-9]{3})?$/.test(v), "Invalid SWIFT code"),
   ifsc: z.string().optional().transform((v) => (v ?? "").trim().toUpperCase()).refine((v) => v === "" || /^[A-Z]{4}0[A-Z0-9]{6}$/.test(v), "Invalid IFSC"),
   bank_name: txt(120), branch: txt(120),
   discount_label: txt(80), discount_type: z.enum(["percent", "fixed"]).optional(), discount_value: z.coerce.number().min(0).max(10_000_000).optional(),

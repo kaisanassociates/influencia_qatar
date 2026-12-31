@@ -17,7 +17,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     <>
       <PageTitle>Payment settings</PageTitle><Flash ok={sp.ok} err={sp.err} />
       <EditionSwitcher all={all} current={edition} base="/admin/settings/payments" />
-      <p className="mb-4 text-sm text-charcoal/70">Fees apply to new payments only; existing payments keep the fee they were created with. Never enter card details or gateway secrets here — Razorpay keys live in server environment variables.</p>
+      <p className="mb-4 text-sm text-charcoal/70">Fees apply to new payments only; existing payments keep the fee they were created with. Bank details are configured per edition, so enter the details for that edition’s country. IFSC is optional and India-specific. Never enter card details or gateway secrets here — Razorpay keys live in server environment variables.</p>
       <div className="space-y-6">{rows.map((s) => {
         const d = s.discounts[0];
         return (
@@ -29,7 +29,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
               <I k="fee_amount" l="Registration fee" v={s.fee_amount} type="number" /><I k="currency" l="Currency" v={s.currency.trim()} />
               <I k="deadline" l="Payment deadline (IST)" v={isoToIstInput(s.deadline)} type="datetime-local" />
               {s.method_code.startsWith("upi") && <><I k="upi_id" l="UPI ID" v={s.config.upi_id} /><I k="payee_name" l="Payee name" v={s.config.payee_name} /></>}
-              {s.method_code === "bank_transfer" && <><I k="account_name" l="Account name" v={s.config.account_name} /><I k="account_number" l="Account number" v={s.config.account_number} /><I k="ifsc" l="IFSC" v={s.config.ifsc} /><I k="bank_name" l="Bank" v={s.config.bank_name} /><I k="branch" l="Branch" v={s.config.branch} /></>}
+              {s.method_code === "bank_transfer" && <><I k="account_number" l="Account number" v={s.config.account_number} /><I k="iban" l="IBAN" v={s.config.iban} /><I k="bank_name" l="Bank name" v={s.config.bank_name} /><I k="account_name" l="Account name" v={s.config.account_name} /><I k="branch" l="Branch" v={s.config.branch} /><I k="swift_code" l="SWIFT code" v={s.config.swift_code} /><I k="ifsc" l="IFSC (India only)" v={s.config.ifsc} /></>}
               <label className="text-sm sm:col-span-2">Instructions shown to participants<textarea name="instructions" rows={3} defaultValue={s.config.instructions ?? ""} className={`${field} mt-1`} /></label>
               <fieldset className="grid gap-3 rounded-xl border border-charcoal/10 p-3 sm:col-span-2 sm:grid-cols-4"><legend className="px-1 text-sm">Discount (optional)</legend>
                 <I k="discount_label" l="Label" v={d?.label} />
