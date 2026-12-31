@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Anton, Outfit, Playfair_Display } from "next/font/google";
 import { getActiveEdition } from "@/modules/events/active-edition";
-import "react-phone-number-input/style.css";
 import "./globals.css";
 
 const anton = Anton({ variable: "--font-anton", subsets: ["latin"], weight: "400" });

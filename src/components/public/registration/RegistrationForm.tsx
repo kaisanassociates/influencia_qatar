@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import PhoneInput from "react-phone-number-input";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { getCountries, getCountryCallingCode } from "libphonenumber-js/min";
 import { createClient } from "@/lib/supabase/browser";
 import { requestRegistrationImageUpload, submitRegistration, type RegisterState } from "@/modules/registration/actions";
 import { waLink } from "@/modules/events/site-content";
@@ -30,6 +30,8 @@ const IMAGE_UPLOAD_ERRORS: Record<string, string> = {
   unavailable: "We couldn’t upload that image. Please try again.",
 };
 const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp";
+const PHONE_CALLING_CODES = [...new Set(getCountries().map((country) => `+${getCountryCallingCode(country)}`))]
+  .sort((left, right) => Number(left.slice(1)) - Number(right.slice(1)));
 
 export function RegistrationForm({ editionTitle, editionLabel, editionCode, officeWa, formConfig }: {
   editionTitle: string;
@@ -41,6 +43,7 @@ export function RegistrationForm({ editionTitle, editionLabel, editionCode, offi
   const [state, action, pending] = useActionState<RegisterState, FormData>(submitRegistration, null);
   const [contact, setContact] = useState("");
   const [phoneNumbers, setPhoneNumbers] = useState<Record<string, string | undefined>>({});
+  const [phoneCountryCodes, setPhoneCountryCodes] = useState<Record<string, string>>({});
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const alertRef = useRef<HTMLParagraphElement>(null);
@@ -67,15 +70,25 @@ export function RegistrationForm({ editionTitle, editionLabel, editionCode, offi
         return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}><input {...sel(item.key)} type="email" autoComplete="email" required={item.required} /></Field>;
       case "phone":
         return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}>
-          <PhoneInput
-            defaultCountry="IN"
-            international
-            countryCallingCodeEditable={false}
-            value={phoneNumbers[item.key]}
-            onChange={(value) => setPhoneNumbers((current) => ({ ...current, [item.key]: value }))}
-            countrySelectProps={{ "aria-label": `Select country calling code for ${item.label}` }}
-            numberInputProps={{ ...sel(item.key), type: "tel", inputMode: "tel", autoComplete: item.key === "mobile" ? "tel" : "off", required: item.required }}
-          />
+          <div className="grid grid-cols-[auto_1fr] gap-2">
+            <select
+              aria-label={`Country calling code for ${item.label}`}
+              value={phoneCountryCodes[item.key] ?? "+91"}
+              onChange={(event) => setPhoneCountryCodes((current) => ({ ...current, [item.key]: event.target.value }))}
+              className={`${inputCls} max-w-28`}
+            >
+              {PHONE_CALLING_CODES.map((code) => <option key={code} value={code}>{code}</option>)}
+            </select>
+            <input
+              {...sel(item.key)}
+              type="tel"
+              inputMode="tel"
+              autoComplete={item.key === "mobile" ? "tel-national" : "off"}
+              value={phoneNumbers[item.key] ?? ""}
+              onChange={(event) => setPhoneNumbers((current) => ({ ...current, [item.key]: event.target.value }))}
+              required={item.required}
+            />
+          </div>
         </Field>;
       case "short_answer":
         return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}>
@@ -163,7 +176,10 @@ export function RegistrationForm({ editionTitle, editionLabel, editionCode, offi
       const fd = new FormData(ev.currentTarget);
       try {
         for (const item of formConfig.fields) {
-          if (item.kind === "phone") fd.set(item.key, phoneNumbers[item.key] ?? "");
+          if (item.kind === "phone") {
+            const number = phoneNumbers[item.key]?.trim() ?? "";
+            fd.set(item.key, number.startsWith("+") ? number : number ? `${phoneCountryCodes[item.key] ?? "+91"}${number}` : "");
+          }
         }
         for (const item of formConfig.fields) {
           if (item.kind !== "image_upload") continue;
