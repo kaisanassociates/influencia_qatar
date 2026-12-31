@@ -69,7 +69,7 @@ export function RegistrationForm({ editionTitle, editionLabel, editionCode, offi
         return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}><input {...sel(item.key)} type="email" autoComplete="email" required={item.required} /></Field>;
       case "phone":
         return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(15rem,22rem)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-2 lg:grid-cols-[16rem_minmax(0,1fr)]">
             <select
               aria-label={`Country calling code for ${item.label}`}
               value={phoneCountries[item.key] ?? formConfig.default_phone_country ?? DEFAULT_PHONE_COUNTRY}
@@ -77,13 +77,14 @@ export function RegistrationForm({ editionTitle, editionLabel, editionCode, offi
                 const country = event.target.value;
                 if (isPhoneCountryCode(country)) setPhoneCountries((current) => ({ ...current, [item.key]: country }));
               }}
-              className={inputCls}
+              className={`${inputCls} min-w-0 text-sm`}
             >
               {PHONE_COUNTRIES.map(({ country, name, callingCode }) =>
                 <option key={country} value={country}>{name} ({callingCode})</option>)}
             </select>
             <input
               {...sel(item.key)}
+              className={`${inputCls} min-w-0`}
               type="tel"
               inputMode="tel"
               autoComplete={item.key === "mobile" ? "tel-national" : "off"}
