@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isPossiblePhoneNumber } from "react-phone-number-input";
+import { isPossiblePhoneNumber } from "libphonenumber-js/min";
 
 import { CATEGORIES } from "./categories";
 import type { RegistrationFormConfig } from "./form-config";
