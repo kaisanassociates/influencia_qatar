@@ -13,7 +13,7 @@ export interface PaymentRow {
   gatewayOrderId: string | null; rejectionReason: string | null; transactionRef: string | null;
 }
 export interface RegistrationFinance {
-  total: number; currency: string; advanceReceived: number; paymentReceived: number; balanceDue: number;
+  total: number; currency: string; advanceReceived: number; paymentReceived: number; referralDiscount: number; balanceDue: number;
 }
 export interface AuditEntry { actor: string; action: string; entityType: string; entityId: string; after?: unknown }
 
@@ -61,7 +61,7 @@ export interface PaymentView {
 }
 export type PayError =
   | "unauthorized" | "no_methods" | "method_unavailable" | "invalid_payment" | "invalid_input" | "payment_in_progress" | "quote_changed"
-  | "invalid_referral_code" | "referral_code_exhausted" | "referral_already_used" | "referral_already_applied" | "referral_payment_started"
+  | "invalid_referral_code" | "referral_code_exhausted" | "referral_already_used" | "referral_already_applied" | "referral_payment_started" | "referral_no_balance"
   | "unavailable";
 export type PayResult<T> = ({ ok: true } & T) | { ok: false; error: PayError; detail?: string };
 
@@ -86,7 +86,8 @@ export async function getPaymentView(creds: Record<string, unknown>, d: Deps): P
     .map((m) => {
       const f = balance ? null : computeFee(m.feeAmount, discountsFor(r, m), m.currency, now);
       return { code: m.code, label: m.label, amount: balance ? balance.balanceDue : f!.final, baseFee: balance ? balance.total : f!.baseFee,
-        discountLabel: balance ? null : f!.discountApplied?.label ?? null, currency: m.currency, config: publicConfig(m.code, m.config) };
+        discountLabel: balance ? (balance.referralDiscount > 0 ? r.referralDiscount?.label ?? "Referral" : null) : f!.discountApplied?.label ?? null,
+        currency: m.currency, config: publicConfig(m.code, m.config) };
     });
   return { ok: true, view: { registrationStatus: r.status, methods,
     payment: payment ? { id: payment.id, status: payment.status, amount: payment.amount, currency: payment.currency, method: payment.method, rejectionReason: payment.rejectionReason } : null,
@@ -96,7 +97,6 @@ export async function getPaymentView(creds: Record<string, unknown>, d: Deps): P
 export async function redeemReferralCode(creds: Record<string, unknown>, rawCode: string, d: Deps): Promise<PayResult<{ code: string; discountAmount: number }>> {
   const r = await auth(creds, d); if (!r) return { ok: false, error: "unauthorized" };
   if (["confirmed", "rejected", "cancelled"].includes(r.status)) return { ok: false, error: "invalid_payment" };
-  if (await d.pay.getRegistrationFinance(r.registrationId)) return { ok: false, error: "invalid_payment" };
   const code = rawCode.trim().toUpperCase();
   if (!/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(code)) return { ok: false, error: "invalid_referral_code" };
   try {
@@ -105,7 +105,7 @@ export async function redeemReferralCode(creds: Record<string, unknown>, rawCode
     const message = e instanceof Error ? e.message : "";
     const error = ([
       "invalid_referral_code", "referral_code_exhausted", "referral_already_used",
-      "referral_already_applied", "referral_payment_started",
+      "referral_already_applied", "referral_payment_started", "referral_no_balance",
     ] as const).find((code) => message.includes(code));
     return { ok: false, error: message.includes("referral_not_available") ? "invalid_payment" : error ?? "unavailable" };
   }
@@ -121,7 +121,9 @@ export async function choosePayment(creds: Record<string, unknown>, method: stri
   const balance = await d.pay.getRegistrationFinance(r.registrationId);
   if (balance && (balance.balanceDue <= 0 || balance.currency !== settings.currency)) return { ok: false, error: "invalid_payment" };
   const fee = balance
-    ? { final: balance.balanceDue, discountApplied: null }
+    ? { final: balance.balanceDue, discountApplied: balance.referralDiscount > 0
+      ? { label: r.referralDiscount?.label ?? "Referral", type: "fixed" as const, value: balance.referralDiscount }
+      : null }
     : computeFee(settings.feeAmount, discountsFor(r, settings), settings.currency, now); // amount always from stored settings
   try {
     const id = await d.pay.createPayment(r.registrationId, method, fee.final, fee.discountApplied ? [fee.discountApplied] : []);

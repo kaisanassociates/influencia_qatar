@@ -42,6 +42,32 @@ do $$ begin
   raise notice 'FAIL bad category accepted';
 exception when others then raise notice 'PASS invalid category rejected'; end $$;
 select register_for_edition('INF3','{"full_name":"Test Two","email":"b@example.test","mobile":"9000000002","category":"manager_leader"}') \gset
+begin;
+do $$ declare
+  rid uuid;
+  actor uuid;
+  applied numeric;
+  due numeric;
+begin
+  select r.id into rid from registrations r
+    join participants p on p.id = r.participant_id where p.email = 'b@example.test';
+  select id into actor from admin_users limit 1;
+  insert into referral_codes (edition_id,code,offer_amount,max_uses)
+    select edition_id,'SMOKEADV',200,1 from registrations where id=rid;
+  if actor is not null then
+    perform record_registration_advance(rid,2500,600,'INR',null,null,actor);
+  else
+    update registrations set agreed_total=2500,agreed_currency='INR' where id=rid;
+  end if;
+  select discount_amount into applied from apply_referral_code_to_registration(rid,'SMOKEADV');
+  select greatest(0, r.agreed_total - coalesce((select sum(amount) from registration_advance_receipts where registration_id=rid),0) - applied)
+    into due from registrations r where r.id=rid;
+  if applied <> 200 then raise exception 'FAIL referral not applied to finance registration'; end if;
+  if actor is not null and due <> 1700 then raise exception 'FAIL advance balance was not discounted'; end if;
+  if actor is null and due <> 2300 then raise exception 'FAIL agreed-total balance was not discounted'; end if;
+  raise notice 'PASS referral applied to finance registration; remaining balance %', due;
+end $$;
+rollback;
 reset role;
 select 'PASS pending not counted' where (select count(*) from registrations where status='confirmed')=0;
 set role service_role;

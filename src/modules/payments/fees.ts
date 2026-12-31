@@ -14,6 +14,12 @@ export function computeFee(baseFee: number, discounts: Discount[], currency: str
   return { baseFee, discountApplied: best, final: bestAmount, currency };
 }
 
+export function applyReferralToBalance(total: number, received: number, offeredDiscount: number) {
+  const remainingBeforeDiscount = Math.max(0, Math.round((total - received) * 100) / 100);
+  const discountApplied = Math.min(Math.max(0, Math.round(offeredDiscount * 100) / 100), remainingBeforeDiscount);
+  return { discountApplied, balanceDue: Math.max(0, Math.round((remainingBeforeDiscount - discountApplied) * 100) / 100) };
+}
+
 export function formatMoney(amount: number, currency: string) {
   return new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount);
 }
