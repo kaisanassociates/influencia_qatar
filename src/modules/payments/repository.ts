@@ -2,6 +2,7 @@ import "server-only";
 import crypto from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { MethodSetting, PaymentRepository, PaymentRow, RegistrationFinance } from "./service";
+import { applyReferralToBalance } from "./fees";
 
 const BUCKET = "private-payment-proofs";
 const rpc = async (fn: string, args: Record<string, unknown>) => {
@@ -29,12 +30,14 @@ export const supabasePaymentRepository: PaymentRepository = {
       .select("agreed_total,agreed_currency").eq("id", registrationId).maybeSingle();
     if (registrationError) throw registrationError;
     if (!registration?.agreed_total || !registration.agreed_currency) return null;
-    const [{ data: advances, error: advanceError }, { data: payments, error: paymentError }] = await Promise.all([
+    const [{ data: advances, error: advanceError }, { data: payments, error: paymentError }, { data: redemption, error: referralError }] = await Promise.all([
       client.from("registration_advance_receipts").select("amount").eq("registration_id", registrationId),
       client.from("payments").select("amount,status,refunds(amount)").eq("registration_id", registrationId),
+      client.from("referral_redemptions").select("discount_amount").eq("registration_id", registrationId).maybeSingle(),
     ]);
     if (advanceError) throw advanceError;
     if (paymentError) throw paymentError;
+    if (referralError) throw referralError;
     const advanceReceived = (advances ?? []).reduce((sum, row) => sum + Number(row.amount), 0);
     const paymentReceived = (payments ?? []).reduce((sum, row) => {
       if (!["verified", "partially_refunded", "refunded"].includes(row.status)) return sum;
@@ -42,9 +45,11 @@ export const supabasePaymentRepository: PaymentRepository = {
       return sum + Math.max(0, Number(row.amount) - refunded);
     }, 0);
     const total = Number(registration.agreed_total);
+    const received = advanceReceived + paymentReceived;
+    const { discountApplied: referralDiscount, balanceDue } = applyReferralToBalance(total, received, Number(redemption?.discount_amount ?? 0));
     return {
-      total, currency: registration.agreed_currency.trim(), advanceReceived, paymentReceived,
-      balanceDue: Math.max(0, total - advanceReceived - paymentReceived),
+      total, currency: registration.agreed_currency.trim(), advanceReceived, paymentReceived, referralDiscount,
+      balanceDue,
     };
   },
   async getLivePayment(registrationId) {

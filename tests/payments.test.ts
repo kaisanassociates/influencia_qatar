@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { computeFee } from "@/modules/payments/fees";
+import { applyReferralToBalance, computeFee } from "@/modules/payments/fees";
 import { validateProof, MAX_PROOF_BYTES } from "@/modules/payments/upload";
 import { buildUpiUri, isValidUpiId } from "@/modules/payments/upi";
 import { createOrder, verifyCheckoutSignature, verifyWebhookSignature } from "@/modules/payments/razorpay";
@@ -20,14 +20,15 @@ const rzp: MethodSetting = { ...upi, code: "razorpay", label: "Razorpay", provid
 function repo(methods: MethodSetting[] = [upi, rzp]) {
   const calls: string[] = [];
   const payments = new Map<string, PaymentRow>();
-  const r: PaymentRepository & { calls: string[]; payments: Map<string, PaymentRow>; webhooks: Set<string> } = {
-    calls, payments, webhooks: new Set(),
+  const paymentDiscounts: unknown[] = [];
+  const r: PaymentRepository & { calls: string[]; payments: Map<string, PaymentRow>; webhooks: Set<string>; paymentDiscounts: unknown[] } = {
+    calls, payments, webhooks: new Set(), paymentDiscounts,
     listMethods: async () => methods,
     getRegistrationFinance: async () => null,
     getLivePayment: async (rid) => [...payments.values()].find((p) => p.registrationId === rid && p.status !== "failed") ?? null,
     getPayment: async (id) => payments.get(id) ?? null,
     applyReferralCode: async (_rid, code) => { calls.push(`referral:${code}`); return { code, discountAmount: 200 }; },
-    createPayment: async (rid, method, amount) => { const id = `p${payments.size + 1}`;
+    createPayment: async (rid, method, amount, discounts) => { paymentDiscounts.push(discounts); const id = `p${payments.size + 1}`;
       payments.set(id, { id, registrationId: rid, status: "pending", amount, currency: "INR", method, gatewayOrderId: null, rejectionReason: null, transactionRef: null }); calls.push(`create:${method}:${amount}`); return id; },
     setGatewayOrder: async (id, o) => { payments.get(id)!.gatewayOrderId = o; },
     submitProof: async (id, ref, f) => { calls.push(`proof:${ref}:${f?.mime ?? "none"}`); payments.get(id)!.status = "proof_submitted"; },
@@ -54,6 +55,11 @@ describe("fees", () => {
     expect(f.final).toBe(800); expect(f.discountApplied?.label).toBe("Early");
   });
   it("never goes below zero", () => expect(computeFee(100, [{ label: "x", type: "fixed", value: 500 }], "INR").final).toBe(0));
+  it("caps a referral discount at the unpaid balance", () => {
+    expect(applyReferralToBalance(2500, 600, 200)).toEqual({ discountApplied: 200, balanceDue: 1700 });
+    expect(applyReferralToBalance(2500, 2450, 200)).toEqual({ discountApplied: 50, balanceDue: 0 });
+    expect(applyReferralToBalance(2500, 0, 0)).toEqual({ discountApplied: 0, balanceDue: 2500 });
+  });
 });
 
 describe("proof upload validation", () => {
@@ -119,6 +125,20 @@ describe("public payment flow", () => {
     expect(await redeemReferralCode({ ...creds, contact: "other@example.com" }, "FRIENDS-27", deps(p))).toEqual({ ok: false, error: "unauthorized" });
     expect(p.calls).toEqual(["referral:FRIENDS-27"]);
   });
+  it("allows a referral after a partial advance and deducts it from the remaining balance", async () => {
+    const p = repo();
+    const finance = { total: 2500, currency: "INR", advanceReceived: 600, paymentReceived: 0, referralDiscount: 200, balanceDue: 1700 };
+    p.getRegistrationFinance = async () => finance;
+    const registration = { ...rec, referralDiscount: { label: "Referral FRIENDS", type: "fixed" as const, value: 200 } };
+    const d: Deps = { ...deps(p), reg: { findForStatus: async () => registration } };
+    expect(await redeemReferralCode(creds, "FRIENDS-27", d)).toMatchObject({ ok: true, discountAmount: 200 });
+    expect(await getPaymentView(creds, d)).toMatchObject({
+      ok: true, view: { balance: finance, methods: [{ amount: 1700, discountLabel: "Referral FRIENDS" }] },
+    });
+    expect(await choosePayment(creds, "upi", d)).toMatchObject({ ok: true });
+    expect(p.calls).toContain("create:upi:1700");
+    expect(p.paymentDiscounts).toEqual([[{ label: "Referral FRIENDS", type: "fixed", value: 200 }]]);
+  });
   it("rejects malformed referral codes before reaching the repository", async () => {
     const p = repo();
     expect(await redeemReferralCode(creds, "bad code", deps(p))).toEqual({ ok: false, error: "invalid_referral_code" });
@@ -130,6 +150,8 @@ describe("public payment flow", () => {
     expect(await redeemReferralCode(creds, "FRIENDS-27", deps(p))).toEqual({ ok: false, error: "referral_already_used" });
     p.applyReferralCode = async () => { throw new Error("referral_not_available"); };
     expect(await redeemReferralCode(creds, "FRIENDS-27", deps(p))).toEqual({ ok: false, error: "invalid_payment" });
+    p.applyReferralCode = async () => { throw new Error("referral_no_balance"); };
+    expect(await redeemReferralCode(creds, "FRIENDS-27", deps(p))).toEqual({ ok: false, error: "referral_no_balance" });
   });
   it("rejects wrong credentials without touching payments", async () => {
     const p = repo(); const d: Deps = { ...deps(p), reg: { findForStatus: async () => rec } };
@@ -146,7 +168,7 @@ describe("public payment flow", () => {
   });
   it("charges only the remaining agreed balance after a finance-recorded advance", async () => {
     const p = repo();
-    p.getRegistrationFinance = async () => ({ total: 2500, currency: "INR", advanceReceived: 600, paymentReceived: 0, balanceDue: 1900 });
+    p.getRegistrationFinance = async () => ({ total: 2500, currency: "INR", advanceReceived: 600, paymentReceived: 0, referralDiscount: 0, balanceDue: 1900 });
     const view = await getPaymentView(creds, deps(p));
     expect(view).toMatchObject({ ok: true, view: { balance: { total: 2500, advanceReceived: 600, balanceDue: 1900 }, methods: [{ amount: 1900, baseFee: 2500 }] } });
     await choosePayment(creds, "upi", deps(p));
@@ -154,7 +176,7 @@ describe("public payment flow", () => {
   });
   it("does not offer checkout after the agreed total is already received", async () => {
     const p = repo();
-    p.getRegistrationFinance = async () => ({ total: 2500, currency: "INR", advanceReceived: 2500, paymentReceived: 0, balanceDue: 0 });
+    p.getRegistrationFinance = async () => ({ total: 2500, currency: "INR", advanceReceived: 2500, paymentReceived: 0, referralDiscount: 0, balanceDue: 0 });
     expect(await getPaymentView(creds, deps(p))).toMatchObject({ ok: true, view: { methods: [], balance: { balanceDue: 0 } } });
     expect(await choosePayment(creds, "upi", deps(p))).toEqual({ ok: false, error: "invalid_payment" });
     expect(p.calls).toEqual([]);

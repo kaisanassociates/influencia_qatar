@@ -17,7 +17,8 @@ const REFERRAL_ERRORS: Record<string, string> = {
   referral_code_exhausted: "That referral code has reached its use limit.",
   referral_already_used: "This participant has already used that referral code.",
   referral_already_applied: "A referral code has already been applied to this registration.",
-  referral_payment_started: "A payment has already been started. Referral codes must be applied before choosing a payment method.",
+  referral_payment_started: "An online payment has already been started. Referral codes can only reduce the unpaid balance before online checkout begins.",
+  referral_no_balance: "There is no unpaid balance left for a referral discount.",
   invalid_payment: "This registration can no longer accept a referral code.",
   unauthorized: "The registration details could not be verified.",
   unavailable: "We couldn’t apply that code right now. Please try again.",
@@ -105,13 +106,14 @@ export function PaymentPanel({ reference, contact }: { reference: string; contac
   if (p && ["refunded", "partially_refunded"].includes(p.status))
     return <Box title="Payment refunded"><p>A refund has been recorded for this registration. Contact the team for details.</p></Box>;
   if (view.balance && view.balance.balanceDue <= 0)
-    return <Box title="Payment complete"><p>Your agreed total has been received. The organizers will now review and approve your seat.</p></Box>;
+    return <Box title="Payment complete"><p>Your payments and any referral discount cover the agreed total. The organizers will now review and approve your seat.</p></Box>;
 
   return (
     <Box title="Complete your payment" busy={pending}>
       {note && <p role="status" className="mb-4 rounded-xl bg-white p-3 text-sm">{note}</p>}
       {view.balance && <p className="mb-4 rounded-xl bg-white p-3 text-sm">
         Agreed total: <strong>{formatMoney(view.balance.total, view.balance.currency)}</strong>
+        {view.balance.referralDiscount > 0 && <>{" · "}Referral discount: <strong>{formatMoney(view.balance.referralDiscount, view.balance.currency)}</strong></>}
         {" · "}Advance received: <strong>{formatMoney(view.balance.advanceReceived, view.balance.currency)}</strong>
         {" · "}Balance due: <strong>{formatMoney(view.balance.balanceDue, view.balance.currency)}</strong>
       </p>}

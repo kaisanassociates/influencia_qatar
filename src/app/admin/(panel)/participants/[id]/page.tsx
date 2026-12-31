@@ -124,7 +124,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <Card title="Payments" className="mt-6">
         {!canPay ? <ul className="text-sm">{(d.payments as { id: string; status: string }[]).map((x) => <li key={x.id}><Badge value={x.status} /></li>)}{d.payments.length === 0 && <li>No payment yet.</li>}</ul> : <>
           {balance && <div className="mb-5 rounded-xl bg-warm p-4 text-sm">
-            <p>Agreed total: <strong>{money(balance.total, balance.currency)}</strong> · Advances: <strong>{money(balance.advanceReceived, balance.currency)}</strong> · Other verified payments: <strong>{money(balance.paymentReceived, balance.currency)}</strong> · Remaining: <strong>{money(balance.balanceDue, balance.currency)}</strong></p>
+            <p>Agreed total: <strong>{money(balance.total, balance.currency)}</strong>{balance.referralDiscount > 0 && <> · Referral discount: <strong>{money(balance.referralDiscount, balance.currency)}</strong></>} · Advances: <strong>{money(balance.advanceReceived, balance.currency)}</strong> · Other verified payments: <strong>{money(balance.paymentReceived, balance.currency)}</strong> · Remaining: <strong>{money(balance.balanceDue, balance.currency)}</strong></p>
           </div>}
           {advances.length > 0 && <div className="mb-5">
             <h3 className="mb-2 text-sm font-semibold">Advance receipts</h3>
