@@ -353,16 +353,23 @@ export async function savePaymentSettings(fd: FormData) {
 }
 
 export async function saveRegistrationReferenceSettings(fd: FormData) {
-  await run("/admin/settings/registration-ids", "Registration ID pattern saved.", async () => {
+  const editionCode = text(fd, "edition_code");
+  const path = `/admin/settings/registration-ids?edition=${encodeURIComponent(editionCode)}`;
+  await run(path, "Registration ID pattern saved for this edition.", async () => {
     const a = await requirePermission("settings.manage");
     const p = registrationReferenceSettingsSchema.safeParse(Object.fromEntries(fd));
     if (!p.success) throw new Error("invalid_input");
-    const key = "registration_reference";
-    const { data: before, error: readError } = await db().from("site_settings").select("value").eq("key", key).maybeSingle();
+    const { data: edition, error: editionError } = await db().from("event_editions")
+      .select("id,code,title").eq("id", p.data.edition_id).eq("code", p.data.edition_code).maybeSingle();
+    if (editionError) throw new Error(editionError.message);
+    if (!edition) throw new Error("edition_not_found");
+    const { data: before, error: readError } = await db().from("registration_reference_settings")
+      .select("prefix,digits").eq("edition_id", p.data.edition_id).maybeSingle();
     if (readError) throw new Error(readError.message);
-    const { error } = await db().from("site_settings").upsert({ key, value: p.data, is_public: false }, { onConflict: "key" });
+    const settings = { edition_id: p.data.edition_id, prefix: p.data.prefix, digits: p.data.digits };
+    const { error } = await db().from("registration_reference_settings").upsert(settings, { onConflict: "edition_id" });
     if (error) throw new Error(error.message);
-    await audit(a.adminId, "registration_reference.updated", "site_settings", key, before?.value ?? null, p.data);
+    await audit(a.adminId, "registration_reference.updated", "edition", p.data.edition_id, before, settings);
   });
 }
 
