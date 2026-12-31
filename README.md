@@ -41,6 +41,8 @@ values ('<USER-UUID>', 'super_admin', 'Your Name');
 ```
 Further admins are created from **Administrators** in the dashboard (super admin only). Exports are CSV (UTF-8 with BOM; opens in Excel).
 Assign registration and finance admins one or more editions in **Administrators**; their pages, actions, and exports are restricted to those assignments. Super admins retain global access. New editions start as drafts and do not replace the homepage edition. Configure the edition, set its status to Upcoming or Active, then choose **Make featured** in **Editions** when it should appear on the homepage. Only one edition can be featured at a time. Completed editions appear in the public timeline/archive only when public visibility is enabled.
+In **Admin → Registration form**, set the default phone country per edition. The registration form displays country names with calling codes and participants can choose a different country.
+Upload an optional PDF brochure for each edition under **Admin → Edition appearance**; visitors can download it from that edition's card in **Previous Editions**.
 
 ## Email, attendance & certificates (Phase 7)
 - **Email** uses the Resend REST API. Set `EMAIL_PROVIDER_API_KEY` and `EMAIL_FROM` (a verified sender) on the server. Without them nothing breaks: each attempt is recorded as failed (`email_not_configured`) in Admin → Notifications, and WhatsApp click-to-chat links on each participant page still work. Templates are editable in the admin; `{{group_link}}` is only filled for confirmed participants.

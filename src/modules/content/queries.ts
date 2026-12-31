@@ -1,4 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
+import { isSafeEditionBrochurePath } from "./media";
 import { createPublicClient } from "@/lib/supabase/public";
 import { DEFAULT_SECTIONS, type SectionRow } from "./sections";
 import { contacts as fallbackContacts } from "@/modules/events/site-content";
@@ -54,21 +55,27 @@ export async function getGallery(opts: { editionCode?: string; limit?: number } 
 
 export interface EditionPublic {
   id: string; code: string; edition_number: number; title: string; subtitle: string | null;
-  starts_at: string | null; ends_at: string | null; venue_name: string | null; venue_city: string | null; status: string;
+  starts_at: string | null; ends_at: string | null; venue_name: string | null; venue_city: string | null; status: string; brochure_path: string | null;
 }
 export async function getPublicEditions(): Promise<EditionPublic[]> {
   "use cache"; cacheTag(CONTENT_TAG); cacheLife("minutes");
   const { data, error } = await createPublicClient().from("event_editions")
-    .select("id,code,edition_number,title,subtitle,starts_at,ends_at,venue_name,venue_city,status,public_name")
+    .select("id,code,edition_number,title,subtitle,starts_at,ends_at,venue_name,venue_city,status,public_name,site_config")
     .eq("public_active", true).in("status", ["upcoming", "active", "completed"])
     .order("edition_number", { ascending: false });
   if (error) return [];
-  return (data ?? []).map((edition) => ({
-    id: edition.id, code: edition.code, edition_number: edition.edition_number,
-    title: edition.public_name?.trim() || edition.title?.trim() || `Edition ${edition.edition_number}`, subtitle: edition.subtitle,
-    starts_at: edition.starts_at, ends_at: edition.ends_at, venue_name: edition.venue_name,
-    venue_city: edition.venue_city, status: edition.status,
-  }));
+  return (data ?? []).map((edition) => {
+    const config = edition.site_config;
+    const brochurePath = config && typeof config === "object" && !Array.isArray(config) && "brochure_path" in config
+      ? config.brochure_path : null;
+    return {
+      id: edition.id, code: edition.code, edition_number: edition.edition_number,
+      title: edition.public_name?.trim() || edition.title?.trim() || `Edition ${edition.edition_number}`, subtitle: edition.subtitle,
+      starts_at: edition.starts_at, ends_at: edition.ends_at, venue_name: edition.venue_name,
+      venue_city: edition.venue_city, status: edition.status,
+      brochure_path: isSafeEditionBrochurePath(brochurePath) ? brochurePath : null,
+    };
+  });
 }
 
 export interface ArticleRow { id: string; slug: string; title: string; excerpt: string | null; body: string; author: string | null; featured_image_path: string | null; seo: { title?: string; description?: string }; published_at: string | null; media_categories: { name: string } | null }

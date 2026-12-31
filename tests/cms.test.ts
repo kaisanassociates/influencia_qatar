@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseVideoUrl } from "@/modules/content/video";
 import { isValidSlug, slugify } from "@/modules/content/slug";
-import { checkUpload, isSafeMediaPath, mediaUrl, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES } from "@/modules/content/media";
+import { checkUpload, isSafeEditionBrochurePath, isSafeMediaPath, mediaUrl, MAX_BROCHURE_BYTES, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES } from "@/modules/content/media";
 import { safeHref, DEFAULT_SECTIONS, SECTION_TYPES } from "@/modules/content/sections";
 import { articleSchema, brandingSchema, galleryItemSchema, navItemSchema, pageSchema, sectionSchema, socialSchema, testimonialSchema, videoSchema } from "@/modules/content/schemas";
 
@@ -41,6 +41,7 @@ describe("media upload checks", () => {
   it("accepts images/videos within limits", () => {
     expect(checkUpload("image", "image/jpeg", 1000)).toEqual({ ok: true, ext: "jpg" });
     expect(checkUpload("video", "video/mp4", 1000)).toEqual({ ok: true, ext: "mp4" });
+    expect(checkUpload("brochure", "application/pdf", 1000)).toEqual({ ok: true, ext: "pdf" });
   });
   it("rejects svg/html/exe, wrong kind, empty and oversize", () => {
     expect(checkUpload("image", "image/svg+xml", 10)).toMatchObject({ ok: false, reason: "type" });
@@ -49,9 +50,13 @@ describe("media upload checks", () => {
     expect(checkUpload("image", "image/png", 0)).toMatchObject({ reason: "empty" });
     expect(checkUpload("image", "image/png", MAX_IMAGE_BYTES + 1)).toMatchObject({ reason: "size" });
     expect(checkUpload("video", "video/webm", MAX_VIDEO_BYTES + 1)).toMatchObject({ reason: "size" });
+    expect(checkUpload("brochure", "application/pdf", MAX_BROCHURE_BYTES + 1)).toMatchObject({ reason: "size" });
+    expect(checkUpload("brochure", "application/octet-stream", 10)).toMatchObject({ reason: "type" });
   });
   it("only accepts folder/uuid-style object paths, no traversal", () => {
     expect(isSafeMediaPath("gallery/3f2a9c1e-5b7d-4e8a-9c3f-1a2b3c4d5e6f.jpg")).toBe(true);
+    expect(isSafeEditionBrochurePath("editions/3f2a9c1e-5b7d-4e8a-9c3f-1a2b3c4d5e6f.pdf")).toBe(true);
+    expect(isSafeEditionBrochurePath("branding/3f2a9c1e-5b7d-4e8a-9c3f-1a2b3c4d5e6f.pdf")).toBe(false);
     for (const p of ["../x.jpg", "gallery/../x.jpg", "/gallery/x.jpg", "gallery/x.svg", "gallery/a/b.jpg", "https://evil/x.jpg"]) expect(isSafeMediaPath(p)).toBe(false);
     expect(mediaUrl("../etc")).toBeNull(); expect(mediaUrl(null)).toBeNull();
   });

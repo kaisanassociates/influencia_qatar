@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isValidUpiId } from "@/modules/payments/upi";
 import { clean } from "@/modules/registration/schemas";
-import { isSafeMediaPath } from "@/modules/content/media";
+import { isSafeEditionBrochurePath, isSafeMediaPath } from "@/modules/content/media";
 
 /** datetime-local values are entered in IST (the event timezone). Empty -> null. */
 export function istToIso(v: string | undefined | null): string | null {
@@ -48,6 +48,8 @@ export const editionPublicSettingsSchema = z.object({
 const themeColor = z.string().trim().regex(/^#[0-9a-fA-F]{6}$/);
 const brandingAsset = z.string().optional().transform((v) => (v ?? "").trim())
   .refine((v) => v === "" || (v.startsWith("branding/") && isSafeMediaPath(v)), "Invalid branding asset");
+const editionBrochure = z.string().optional().transform((v) => (v ?? "").trim())
+  .refine((v) => v === "" || isSafeEditionBrochurePath(v), "Invalid edition brochure");
 export const editionSiteConfigSchema = z.object({
   editionId: z.string().uuid(),
   code: z.string().trim().min(1).max(20),
@@ -59,6 +61,7 @@ export const editionSiteConfigSchema = z.object({
   logo_path: brandingAsset, logo_alt: txt(120),
   speaker_path: brandingAsset, speaker_alt: txt(120), speaker_style: z.enum(["cutout", "circle"]),
   flag_path: brandingAsset, skyline_path: brandingAsset,
+  brochure_path: editionBrochure,
 });
 
 export const paymentSettingsSchema = z.object({

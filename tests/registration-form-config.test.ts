@@ -8,6 +8,7 @@ import {
 } from "@/modules/registration/form-config";
 import { parseRegistrationSubmission } from "@/modules/registration/schemas";
 import { checkRegistrationImage, isSafeRegistrationImagePath, REGISTRATION_IMAGE_MAX_BYTES, validateRegistrationImage } from "@/modules/registration/image-upload";
+import { PHONE_COUNTRIES } from "@/modules/registration/phone-countries";
 
 const cloneFields = () => DEFAULT_REGISTRATION_FORM.fields.map((field) => ({
   ...field,
@@ -18,6 +19,16 @@ describe("registration form configuration", () => {
   it("provides editable built-in fields without referral codes", () => {
     expect(DEFAULT_REGISTRATION_FORM.fields.some((field) => field.key === "referral_code")).toBe(false);
     expect(registrationFormConfigSchema.safeParse(DEFAULT_REGISTRATION_FORM).success).toBe(true);
+  });
+
+  it("defaults to India and supports an edition-specific country calling-code default", () => {
+    expect(parseRegistrationFormConfig({ fields: cloneFields() }).default_phone_country).toBe("IN");
+    expect(registrationFormConfigSchema.safeParse({ fields: cloneFields(), default_phone_country: "AE" }).success).toBe(true);
+    expect(registrationFormConfigSchema.safeParse({ fields: cloneFields(), default_phone_country: "XX" }).success).toBe(false);
+    expect(PHONE_COUNTRIES.find(({ country }) => country === "AE")).toMatchObject({
+      name: "United Arab Emirates",
+      callingCode: "+971",
+    });
   });
 
   it("allows custom questions and editable category choices", () => {

@@ -53,6 +53,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
           <label className="text-sm">Portrait style<select name="speaker_style" defaultValue={brand.speaker_style ?? "cutout"} className={`${field} mt-1`}><option value="cutout">Cut-out</option><option value="circle">Circle</option></select></label>
           <UploadField name="flag_path" folder="branding" label="Flag or ribbon image (optional)" initial={brand.flag_path} />
           <UploadField name="skyline_path" folder="branding" label="Skyline image (optional)" initial={brand.skyline_path} />
+          <UploadField name="brochure_path" kind="brochure" folder="editions" label="Edition brochure PDF (optional)" initial={config.brochure_path} />
           <div className="flex flex-wrap gap-3 sm:col-span-2">
             <button className={btn} name="publish" value="false">Save draft</button>
             <button className={btn} name="publish" value="true">Publish appearance</button>

@@ -350,6 +350,7 @@ export async function saveEditionSiteConfig(fd: FormData) {
         accent: d.accent, gradient_start: d.gradient_start, gradient_end: d.gradient_end,
       },
       pattern: { type: d.pattern_type, color: d.pattern_color, size: d.pattern_size },
+      brochure_path: d.brochure_path || null,
     };
     if (fd.get("publish") === "true") {
       const { error } = await db().from("event_editions").update({ site_config: next }).eq("id", d.editionId).eq("code", d.code);
