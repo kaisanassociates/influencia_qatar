@@ -42,7 +42,7 @@ export async function HomeSection({ s, edition }: { s: SectionRow; edition: Acti
     case "video": return <Section {...common}><Suspense fallback={<Skeleton />}><VideoBlock editionId={edition.id} /></Suspense><p className="mt-6"><Link href="/videos" className="font-semibold text-crimson underline underline-offset-4">All videos</Link></p></Section>;
     case "editions": return <Section {...common} tone="white"><Suspense fallback={<Skeleton />}><EditionsTimeline /></Suspense></Section>;
     case "testimonials":     return <Section {...common}><Suspense fallback={<Skeleton />}><TestimonialBlock editionId={edition.id} /></Suspense></Section>;
-    case "gallery": return <Section {...common} tone="white"><Suspense fallback={<Skeleton />}><GalleryBlock limit={8} editionCode={edition.code} /></Suspense><p className="mt-6"><Link href="/gallery" className="font-semibold text-crimson underline underline-offset-4">Full gallery</Link></p></Section>;
+    case "gallery": return <Section {...common} tone="white"><Suspense fallback={<Skeleton />}><GalleryBlock limit={8} /></Suspense><p className="mt-6"><Link href="/gallery" className="font-semibold text-crimson underline underline-offset-4">Full gallery</Link></p></Section>;
     case "blog": return <Section {...common}><Suspense fallback={<Skeleton />}><BlogBlock /></Suspense><p className="mt-6"><Link href="/blog" className="font-semibold text-crimson underline underline-offset-4">All articles</Link></p></Section>;
     case "contact":
       return <Section {...common} tone="dark"><div className="grid gap-5 sm:grid-cols-3">{contacts.map((ct) => (

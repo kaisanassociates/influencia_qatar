@@ -16,7 +16,7 @@ export default function Page({ searchParams }: { searchParams: Promise<{ edition
 async function GalleryPage({ searchParams }: { searchParams: Promise<{ edition?: string }> }) {
   const params = await searchParams;
   const edition = (params.edition ? await getEditionByCode(params.edition) : null) ?? await getActiveEdition();
-  const { items } = await getGallery({ editionCode: edition.code });
+  const { items } = await getGallery();
   const images = items.flatMap((g) => { const src = mediaUrl(g.storage_path); return src ? [{ id: g.id, src, caption: g.caption }] : []; });
   return (
     <PageShell title="Photo Gallery" eyebrow="Media" selectedEdition={edition}>
