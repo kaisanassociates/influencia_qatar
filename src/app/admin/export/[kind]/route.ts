@@ -19,12 +19,13 @@ function customResponses(snapshot: Record<string, unknown>) {
   }
   const customFields = fields.flatMap((item) =>
     typeof item.key === "string" && item.key.startsWith("custom_") && typeof item.label === "string"
-      ? [{ key: item.key, label: item.label }]
+      ? [{ key: item.key, label: item.label, imageUpload: item.kind === "image_upload" }]
       : []);
   return { fields: customFields, answers };
 }
 
-function exportAnswer(value: unknown) {
+function exportAnswer(value: unknown, imageUpload = false) {
+  if (imageUpload) return value ? "Image uploaded" : "";
   if (Array.isArray(value)) return value.map(String).join(", ");
   return value === null || value === undefined ? "" : String(value);
 }
@@ -56,15 +57,17 @@ export async function GET(req: Request, ctx: { params: Promise<{ kind: string }>
     if (kind === "registrations") {
       const { rows } = await listRegistrations(edition.id, { q: url.searchParams.get("q") ?? undefined, status: url.searchParams.get("status") ?? undefined, category: url.searchParams.get("category") ?? undefined }, false);
       const responseRows = rows.map((row) => customResponses(row.details_snapshot));
-      const responseColumns = new Map<string, string>();
-      responseRows.forEach(({ fields }) => fields.forEach(({ key, label }) => { if (!responseColumns.has(key)) responseColumns.set(key, label); }));
-      const responseFields = [...responseColumns].map(([key, label]) => ({ key, label }));
+      const responseColumns = new Map<string, { label: string; imageUpload: boolean }>();
+      responseRows.forEach(({ fields }) => fields.forEach(({ key, label, imageUpload }) => {
+        if (!responseColumns.has(key)) responseColumns.set(key, { label, imageUpload });
+      }));
+      const responseFields = [...responseColumns].map(([key, value]) => ({ key, ...value }));
       csv = toCsv(
         ["Registration ID", "Name", "Email", "Mobile", "Organization", "City", "Category", "Registration status", "Payment status", "Registered at", ...responseFields.map((item) => item.label)],
         rows.map((r, index) => [
           r.reference, r.participants.full_name, r.participants.email, r.participants.mobile, r.participants.organization, r.participants.city,
           categoryLabel(r.details_snapshot, r.category), r.status, latestPayment(r)?.status ?? "", r.created_at,
-          ...responseFields.map((item) => exportAnswer(responseRows[index].answers[item.key])),
+          ...responseFields.map((item) => exportAnswer(responseRows[index].answers[item.key], item.imageUpload)),
         ]),
       );
     } else if (kind === "payments") {

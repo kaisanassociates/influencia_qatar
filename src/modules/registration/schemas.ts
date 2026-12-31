@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { CATEGORIES } from "./categories";
 import type { RegistrationFormConfig } from "./form-config";
+import { isSafeRegistrationImagePath } from "./image-upload";
 export { CATEGORIES };
 
 const categoryValues = CATEGORIES.map((c) => c.value) as [string, ...string[]];
@@ -134,6 +135,10 @@ export function parseRegistrationSubmission(raw: Record<string, unknown>, config
           else value = number;
           break;
         }
+        case "image_upload":
+          if (!isSafeRegistrationImagePath(textValue)) error = "Upload a valid image";
+          else value = textValue;
+          break;
         case "multiple_choice":
         case "dropdown":
           if (!field.options?.some((option) => option.value === textValue)) error = "Choose a valid option";

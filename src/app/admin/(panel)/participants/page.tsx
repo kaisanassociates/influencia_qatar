@@ -19,7 +19,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   if (cleanup.error) throw cleanup.error;
   if (!edition) return <>
     {can(a.role, "participants.delete") && (cleanup.count ?? 0) > 0 && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-      <span>{cleanup.count} payment-proof file{cleanup.count === 1 ? "" : "s"} from deleted participants still need storage cleanup.</span>
+      <span>{cleanup.count} uploaded file{cleanup.count === 1 ? "" : "s"} from deleted participants still need storage cleanup.</span>
       <form action={retryPurgedProofCleanup}><button className={btn}>Retry file cleanup</button></form>
     </div>}
     <p>No edition.</p>
@@ -54,7 +54,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         <a className={btnGhost} href={`/admin/export/epasses?edition=${encodeURIComponent(edition.code)}`}>Export e-passes (ZIP)</a>
       </div> : undefined}>Participants</PageTitle>
       {can(a.role, "participants.delete") && (cleanup.count ?? 0) > 0 && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-        <span>{cleanup.count} payment-proof file{cleanup.count === 1 ? "" : "s"} from deleted participants still need storage cleanup.</span>
+        <span>{cleanup.count} uploaded file{cleanup.count === 1 ? "" : "s"} from deleted participants still need storage cleanup.</span>
         <form action={retryPurgedProofCleanup}><button className={btn}>Retry file cleanup</button></form>
       </div>}
       <EditionSwitcher all={all} current={edition} base="/admin/participants" />

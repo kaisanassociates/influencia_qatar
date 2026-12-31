@@ -16,6 +16,7 @@ import { paymentEditionId, proofEditionId, proofSignedUrl, registrationEditionId
 import { createHash } from "node:crypto";
 import { legalPagesState } from "./readiness";
 import { legalReady } from "./readiness-checks";
+import { isSafeRegistrationImagePath, REGISTRATION_IMAGE_BUCKET } from "@/modules/registration/image-upload";
 
 const db = () => createAdminClient();
 const adminScopeErrorMessage = (error: { code: string; message: string }) => {
@@ -40,12 +41,34 @@ async function inactiveAssignedEditionIds(adminId: string) {
   if (editionsError) throw new Error(editionsError.message);
   return (data ?? []).map((edition) => edition.id);
 }
-async function removePurgedProofs(paths: string[]) {
+async function removePurgedStorage(paths: string[]) {
   const client = db();
-  for (let i = 0; i < paths.length; i += 100) {
-    const { error } = await client.storage.from("private-payment-proofs").remove(paths.slice(i, i + 100));
-    if (error) throw error;
+  const imagePrefix = "registration-image:";
+  const imagePaths = paths.filter((path) => path.startsWith(imagePrefix)).map((path) => path.slice(imagePrefix.length));
+  const proofPaths = paths.filter((path) => !path.startsWith(imagePrefix));
+  for (const [bucket, objects] of [["private-payment-proofs", proofPaths], [REGISTRATION_IMAGE_BUCKET, imagePaths]] as const) {
+    for (let i = 0; i < objects.length; i += 100) {
+      const { error } = await client.storage.from(bucket).remove(objects.slice(i, i + 100));
+      if (error) throw error;
+    }
   }
+}
+function participantRegistrationImagePaths(rows: { details_snapshot: unknown }[]) {
+  const paths: string[] = [];
+  for (const row of rows) {
+    if (typeof row.details_snapshot !== "object" || row.details_snapshot === null || Array.isArray(row.details_snapshot)) continue;
+    const snapshot = row.details_snapshot as Record<string, unknown>;
+    const fields = Array.isArray(snapshot.form_snapshot) ? snapshot.form_snapshot : [];
+    const answers = typeof snapshot.custom_answers === "object" && snapshot.custom_answers !== null && !Array.isArray(snapshot.custom_answers)
+      ? snapshot.custom_answers as Record<string, unknown>
+      : {};
+    for (const field of fields) {
+      if (typeof field !== "object" || field === null || !("key" in field) || !("kind" in field) || field.kind !== "image_upload" || typeof field.key !== "string") continue;
+      const path = answers[field.key];
+      if (typeof path === "string" && isSafeRegistrationImagePath(path)) paths.push(`registration-image:${path}`);
+    }
+  }
+  return paths;
 }
 
 // ---------- auth ----------
@@ -128,14 +151,20 @@ export async function deleteParticipant(fd: FormData) {
     if (a.role !== "super_admin" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(participantId)) throw new Error("invalid_input");
     if (text(fd, "confirm") !== "DELETE") throw new Error("delete_confirmation_required");
     const client = db();
+    const { data: registrations, error: registrationError } = await client.from("registrations")
+      .select("details_snapshot").eq("participant_id", participantId);
+    if (registrationError) throw new Error(registrationError.message);
     const { data: result, error } = await client.rpc("purge_participant_records", {
       p_participant: participantId,
       p_actor: a.adminId,
     });
     if (error) throw new Error(error.message);
-    const paths = (result as { proof_paths?: string[] } | null)?.proof_paths ?? [];
+    const paths = [
+      ...((result as { proof_paths?: string[] } | null)?.proof_paths ?? []),
+      ...participantRegistrationImagePaths(registrations ?? []),
+    ];
     try {
-      await removePurgedProofs(paths);
+      await removePurgedStorage(paths);
       if (paths.length) {
         const { error: cleanupError } = await client.from("participant_purge_storage_cleanup").delete().in("object_path", paths);
         if (cleanupError) throw cleanupError;
@@ -146,7 +175,7 @@ export async function deleteParticipant(fd: FormData) {
   });
 }
 export async function retryPurgedProofCleanup() {
-  await run("/admin/participants", "Purged payment-proof cleanup finished.", async () => {
+  await run("/admin/participants", "Purged participant-file cleanup finished.", async () => {
     const a = await requirePermission("participants.delete");
     let cleaned = 0;
     while (true) {
@@ -156,7 +185,7 @@ export async function retryPurgedProofCleanup() {
       if (error) throw new Error(error.message);
       const paths = (data ?? []).map((row) => row.object_path);
       if (!paths.length) break;
-      await removePurgedProofs(paths);
+      await removePurgedStorage(paths);
       const { error: cleanupError } = await client.from("participant_purge_storage_cleanup").delete().in("object_path", paths);
       if (cleanupError) throw new Error(cleanupError.message);
       cleaned += paths.length;

@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
+import Image from "next/image";
 import { requirePageAccess } from "@/lib/auth";
 import { can } from "@/lib/rbac";
-import { registrationDetail, registrationEditionId, suggestedRegistrationTotal } from "@/modules/admin/queries";
+import { registrationDetail, registrationEditionId, registrationImageSignedUrl, suggestedRegistrationTotal } from "@/modules/admin/queries";
 import { approveRegistration, changeRegistrationStatus, deleteParticipant, recordRegistrationAdvance, refundPayment, rejectPayment, reviewPayment, updateParticipant, verifyPayment } from "@/modules/admin/actions";
 import { ProofButton } from "@/components/admin/ProofButton";
 import { Badge, btn, btnGhost, Card, field, Flash, money, PageTitle, when, type SP } from "@/components/admin/ui";
@@ -41,8 +42,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   }
   const customFields = canReadParticipant ? formFields.flatMap((item) =>
     typeof item.key === "string" && item.key.startsWith("custom_") && typeof item.label === "string"
-      ? [{ key: item.key, label: item.label }]
+      ? [{ key: item.key, label: item.label, imageUpload: item.kind === "image_upload" }]
       : []) : [];
+  const customResponses = await Promise.all(customFields.map(async (item) => {
+    const value = answers[item.key];
+    return {
+      ...item,
+      value,
+      imageUrl: item.imageUpload && typeof value === "string" ? await registrationImageSignedUrl(value, reg.event_editions.code) : null,
+    };
+  }));
   const categoryField = formFields.find((item) => item.key === "category");
   const categoryOptions = Array.isArray(categoryField?.options)
     ? categoryField.options.filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null)
@@ -95,10 +104,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {canReadParticipant && customFields.length > 0 && <Card title="Additional form responses" className="mt-6">
         <dl className="grid gap-4 sm:grid-cols-2">
-          {customFields.map((item) => {
-            const value = answers[item.key];
-            return <div key={item.key}><dt className="text-sm text-charcoal/60">{item.label}</dt><dd className="whitespace-pre-wrap text-sm">{Array.isArray(value) ? value.map(String).join(", ") : value === null || value === undefined ? "—" : String(value)}</dd></div>;
-          })}
+          {customResponses.map((item) => (
+            <div key={item.key}><dt className="text-sm text-charcoal/60">{item.label}</dt><dd className="whitespace-pre-wrap text-sm">
+              {item.imageUpload ? item.imageUrl
+                ? <a href={item.imageUrl} target="_blank" rel="noopener noreferrer"><Image src={item.imageUrl} alt={item.label} width={480} height={360} unoptimized className="max-h-72 w-auto rounded-lg object-contain" /></a>
+                : "—"
+                : Array.isArray(item.value) ? item.value.map(String).join(", ") : item.value === null || item.value === undefined ? "—" : String(item.value)}
+            </dd></div>
+          ))}
         </dl>
       </Card>}
 

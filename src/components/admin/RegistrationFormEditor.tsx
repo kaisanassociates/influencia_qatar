@@ -20,6 +20,7 @@ const TYPE_LABELS: Record<RegistrationQuestionType, string> = {
   dropdown: "Dropdown",
   date: "Date",
   number: "Number",
+  image_upload: "Image upload",
 };
 
 const OPTION_KINDS = new Set(["multiple_choice", "checkboxes", "dropdown"]);

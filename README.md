@@ -16,6 +16,7 @@ npm run dev
 ## Database
 SQL migrations live in `supabase/migrations` (apply in order, via Supabase CLI `supabase db push` or the SQL editor on a **non-production** project first).
 `supabase/tests/db_smoke.sql` verifies registration IDs, referral use limits, capacity, duplicate prevention and RLS on a scratch database.
+Admins can add optional or required image-upload questions in the registration form builder. Participant images are stored privately, limited to JPG/PNG/WebP up to 5 MB, and available to authorized registration staff.
 
 ## Rules
 No secrets in Git. Production deploys and destructive DB changes need explicit human approval.

@@ -9,6 +9,7 @@ export const REGISTRATION_QUESTION_TYPES = [
   "dropdown",
   "date",
   "number",
+  "image_upload",
 ] as const;
 
 export type RegistrationQuestionType = (typeof REGISTRATION_QUESTION_TYPES)[number];
@@ -59,7 +60,7 @@ const optionSchema = z.object({
 
 const fieldSchema = z.object({
   key: z.string().min(1).max(48),
-  kind: z.enum(["short_answer", "long_answer", "multiple_choice", "checkboxes", "dropdown", "date", "number", "email", "phone", "yes_no"]),
+  kind: z.enum(["short_answer", "long_answer", "multiple_choice", "checkboxes", "dropdown", "date", "number", "image_upload", "email", "phone", "yes_no"]),
   label: z.string().trim().min(1).max(80),
   hint: z.string().trim().max(160),
   required: z.boolean(),

@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
-import { submitRegistration, type RegisterState } from "@/modules/registration/actions";
+import { createClient } from "@/lib/supabase/browser";
+import { requestRegistrationImageUpload, submitRegistration, type RegisterState } from "@/modules/registration/actions";
 import { waLink } from "@/modules/events/site-content";
 import type { RegistrationFormConfig, RegistrationFormField } from "@/modules/registration/form-config";
+import { REGISTRATION_IMAGE_BUCKET } from "@/modules/registration/image-upload";
 import { Field, inputCls } from "./Field";
 import { PaymentPanel } from "./PaymentPanel";
 
@@ -19,6 +21,14 @@ const MESSAGES: Record<string, string> = {
   unavailable: "We couldn’t complete your registration right now. Please try again in a few minutes or contact the team.",
   validation: "Please correct the highlighted fields.",
 };
+const IMAGE_UPLOAD_ERRORS: Record<string, string> = {
+  type: "Upload a JPG, PNG or WebP image.",
+  size: "Images must be 5 MB or smaller.",
+  empty: "The selected image is empty.",
+  rate_limited: "Too many image upload attempts. Please wait a few minutes and try again.",
+  unavailable: "We couldn’t upload that image. Please try again.",
+};
+const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp";
 
 export function RegistrationForm({ editionTitle, editionLabel, editionCode, officeWa, formConfig }: {
   editionTitle: string;
@@ -29,7 +39,10 @@ export function RegistrationForm({ editionTitle, editionLabel, editionCode, offi
 }) {
   const [state, action, pending] = useActionState<RegisterState, FormData>(submitRegistration, null);
   const [contact, setContact] = useState("");
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
   const alertRef = useRef<HTMLParagraphElement>(null);
+  const uploadLock = useRef(false);
   useEffect(() => {
     if (state && !state.ok) (document.querySelector<HTMLElement>('[aria-invalid="true"]') ?? alertRef.current)?.focus();
   }, [state]);
@@ -63,6 +76,11 @@ export function RegistrationForm({ editionTitle, editionLabel, editionCode, offi
         return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}><input {...sel(item.key)} type="date" required={item.required} /></Field>;
       case "number":
         return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}><input {...sel(item.key)} type="number" inputMode="decimal" step="any" required={item.required} /></Field>;
+      case "image_upload":
+        return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}>
+          <input {...sel(item.key)} type="file" accept={IMAGE_ACCEPT} required={item.required} className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-warm file:px-3 file:py-2" />
+          <p className="mt-1 text-xs text-charcoal/70">JPG, PNG or WebP · maximum 5 MB</p>
+        </Field>;
       case "dropdown":
         return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}>
           <select {...sel(item.key)} defaultValue="" required={item.required}>
@@ -120,16 +138,45 @@ export function RegistrationForm({ editionTitle, editionLabel, editionCode, offi
   }
 
   return (
-    <form noValidate onSubmit={(ev) => {
+    <form noValidate onSubmit={async (ev) => {
       // Dispatch manually: a form `action` prop makes React reset every field after submit, wiping the user's input on validation errors.
       ev.preventDefault();
+      if (uploadLock.current) return;
+      uploadLock.current = true;
+      setUploading(true);
+      setUploadError(null);
       const fd = new FormData(ev.currentTarget);
-      const email = String(fd.get("email") ?? "").trim().toLowerCase();
-      const mobile = String(fd.get("mobile") ?? "").trim();
-      setContact(email || mobile);
-      startTransition(() => action(fd));
-    }} className="space-y-6" aria-busy={pending}>
+      try {
+        for (const item of formConfig.fields) {
+          if (item.kind !== "image_upload") continue;
+          const image = fd.get(item.key);
+          if (!(image instanceof File) || image.size === 0) continue;
+          const ticket = await requestRegistrationImageUpload(editionCode, item.key, image.type, image.size);
+          if (!ticket.ok) {
+            setUploadError(IMAGE_UPLOAD_ERRORS[ticket.error] ?? IMAGE_UPLOAD_ERRORS.unavailable);
+            return;
+          }
+          const { error: storageError } = await createClient().storage.from(REGISTRATION_IMAGE_BUCKET)
+            .uploadToSignedUrl(ticket.path, ticket.token, image, { contentType: image.type });
+          if (storageError) {
+            setUploadError(IMAGE_UPLOAD_ERRORS.unavailable);
+            return;
+          }
+          fd.set(item.key, ticket.path);
+        }
+        const email = String(fd.get("email") ?? "").trim().toLowerCase();
+        const mobile = String(fd.get("mobile") ?? "").trim();
+        setContact(email || mobile);
+        startTransition(() => action(fd));
+      } catch {
+        setUploadError(IMAGE_UPLOAD_ERRORS.unavailable);
+      } finally {
+        uploadLock.current = false;
+        setUploading(false);
+      }
+    }} className="space-y-6" aria-busy={pending || uploading}>
       {state && !state.ok && <p ref={alertRef} tabIndex={-1} role="alert" className="rounded-xl bg-crimson/10 p-4 text-crimson">{MESSAGES[state.code]}{state.code === "rate_limited" && officeWa && <> <a href={waLink(officeWa, "Hello, I am having trouble registering on the website.")} target="_blank" rel="noopener noreferrer" className="font-semibold underline">Open WhatsApp</a></>}</p>}
+      {uploadError && <p role="alert" className="rounded-xl bg-crimson/10 p-4 text-crimson">{uploadError}</p>}
       <div className="grid gap-6 sm:grid-cols-2">
         <input type="hidden" name="editionCode" value={editionCode} />
         {formConfig.fields.map(renderField)}
@@ -145,8 +192,8 @@ export function RegistrationForm({ editionTitle, editionLabel, editionCode, offi
         {errors("consent") && <p id="consent-err" role="alert" className="mt-1 text-sm text-crimson">{errors("consent")![0]}</p>}
       </div>
 
-      <button type="submit" disabled={pending} className="rounded-full bg-crimson px-8 py-4 text-sm font-semibold uppercase tracking-[0.15em] text-white transition hover:bg-maroon disabled:opacity-60">
-        {pending ? "Submitting…" : "Submit registration"}
+      <button type="submit" disabled={pending || uploading} className="rounded-full bg-crimson px-8 py-4 text-sm font-semibold uppercase tracking-[0.15em] text-white transition hover:bg-maroon disabled:opacity-60">
+        {uploading ? "Uploading image…" : pending ? "Submitting…" : "Submit registration"}
       </button>
     </form>
   );

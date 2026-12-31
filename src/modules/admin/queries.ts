@@ -2,6 +2,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { assignedEditionIds, getAdmin } from "@/lib/auth";
 import { summarizePayments, summarizeRegistrations, type PayRow, type RegRow } from "./stats";
+import { isSafeRegistrationImagePath, REGISTRATION_IMAGE_BUCKET } from "@/modules/registration/image-upload";
 
 const db = () => createAdminClient();
 export const PAGE_SIZE = 25;
@@ -233,5 +234,11 @@ export async function proofSignedUrl(proofId: string) {
   const { data: p } = await db().from("payment_proofs").select("storage_path").eq("id", proofId).maybeSingle();
   if (!p) return null;
   const { data } = await db().storage.from("private-payment-proofs").createSignedUrl(p.storage_path, 60);
+  return data?.signedUrl ?? null;
+}
+export async function registrationImageSignedUrl(path: string, editionCode: string) {
+  if (!isSafeRegistrationImagePath(path, editionCode)) return null;
+  const { data, error } = await db().storage.from(REGISTRATION_IMAGE_BUCKET).createSignedUrl(path, 300);
+  if (error) throw error;
   return data?.signedUrl ?? null;
 }
