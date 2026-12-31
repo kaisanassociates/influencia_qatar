@@ -155,9 +155,21 @@ export async function certificateEditionId(code: string): Promise<string | null>
 export async function paymentQueue(editionId: string, status?: string) {
   let q = db().from("payments").select("id,status,amount,currency,method_code,transaction_ref,created_at,registrations!inner(id,reference,edition_id,participants(full_name))")
     .eq("registrations.edition_id", editionId).order("created_at", { ascending: false }).limit(300);
-  if (status) q = q.eq("status", status); else q = q.in("status", ["proof_submitted", "under_verification"]);
+  if (status === "needs_review") q = q.in("status", ["proof_submitted", "under_verification"]);
+  else if (status) q = q.eq("status", status);
   const { data, error } = await q; if (error) throw error;
   return (data ?? []) as unknown as { id: string; status: string; amount: number; currency: string; method_code: string; transaction_ref: string | null; created_at: string; registrations: { id: string; reference: string; participants: { full_name: string } } }[];
+}
+
+export async function advanceReceiptQueue(editionId: string) {
+  const { data, error } = await db().from("registration_advance_receipts")
+    .select("id,amount,currency,transaction_ref,note,created_at,registrations!inner(id,reference,edition_id,participants(full_name))")
+    .eq("registrations.edition_id", editionId).order("created_at", { ascending: false }).limit(300);
+  if (error) throw error;
+  return (data ?? []) as unknown as {
+    id: string; amount: number | string; currency: string; transaction_ref: string | null; note: string | null;
+    created_at: string; registrations: { id: string; reference: string; participants: { full_name: string } };
+  }[];
 }
 
 export async function paymentSettings(editionId: string) {
