@@ -29,7 +29,10 @@ export const supabaseRegistrationRepository: RegistrationRepository = {
   async register(code, data) {
     const db = createAdminClient();
     const { data: rows, error } = await db.rpc("register_for_edition", { p_edition_code: code, p_data: data });
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error("Registration RPC failed", { operation: "register_for_edition", code: error.code });
+      throw new Error(error.message);
+    }
     const row = Array.isArray(rows) ? rows[0] : rows;
     return { registrationId: row.registration_id, reference: row.reference };
   },
