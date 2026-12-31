@@ -32,6 +32,7 @@ export async function Hero({ selectedEdition }: { selectedEdition?: ActiveEditio
   };
   const uploaded = mediaUrl(b.speaker_path);
   const photo = uploaded ?? speakerSrc();
+  const brochureUrl = mediaUrl(edition.siteConfig.brochure_path);
   const circle = !!uploaded && b.speaker_style === "circle";
   const alt = b.speaker_alt || edition.speaker;
   return (
@@ -71,6 +72,7 @@ export async function Hero({ selectedEdition }: { selectedEdition?: ActiveEditio
             <Link href="/programme" className="inline-flex items-center gap-2 rounded-lg border border-crimson/20 px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-charcoal transition hover:bg-warm">
               Explore the programme <span aria-hidden className="text-crimson">→</span>
             </Link>
+            {brochureUrl && <a href={`${brochureUrl}?download=${encodeURIComponent(`${edition.code}-brochure.pdf`)}`} download={`${edition.code}-brochure.pdf`} className="inline-flex items-center gap-2 rounded-lg border border-crimson/20 px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-charcoal transition hover:bg-warm">Download brochure</a>}
           </div>
           <p className="mt-4 text-sm text-charcoal/65">Limited to {edition.capacity} seats · {edition.editionLabel}</p>
           <Reveal delay={0.3} className="mt-7"><Countdown targetIso={edition.startsAtIso} endIso={edition.endsAtIso} variant="light" /></Reveal>
