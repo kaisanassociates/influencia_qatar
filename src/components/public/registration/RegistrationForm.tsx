@@ -82,6 +82,9 @@ export function RegistrationForm({ editionTitle, editionLabel, editionCode, offi
           <input {...sel(item.key)} autoComplete={item.key === "full_name" ? "name" : item.key === "organization" ? "organization" : item.key === "designation" ? "organization-title" : item.key === "city" ? "address-level2" : "off"}
             maxLength={item.key === "full_name" ? 120 : 500} required={item.required} />
         </Field>;
+        return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}><input {...sel(item.key)} type="tel" inputMode="tel" autoComplete={item.key === "mobile" ? "tel" : "off"} required={item.required} /></Field>;
+     case "short_answer": 
+        return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}> <input {...sel(item.key)} onInput={(e) => { e.currentTarget.value = e.currentTarget.value.toUpperCase(); }} autoComplete={item.key === "full_name" ? "name" : item.key === "organization" ? "organization" : item.key === "designation" ? "organization-title" : item.key === "city" ? "address-level2" : "off"} maxLength={item.key === "full_name" ? 120 : 500} required={item.required} /> </Field>;
       case "long_answer":
         return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}><textarea {...sel(item.key)} rows={5} maxLength={5000} required={item.required} /></Field>;
       case "date":
