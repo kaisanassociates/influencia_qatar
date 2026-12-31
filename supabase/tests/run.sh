@@ -5,7 +5,7 @@
 set -u
 cd "$(dirname "$0")/../.."
 fail=0
-for suite in db_smoke payments_smoke ops_smoke edition_finance_smoke rls_matrix; do
+for suite in db_smoke payments_smoke ops_smoke edition_finance_smoke registration_reference_smoke rls_matrix; do
   [ -f "supabase/tests/$suite.sql" ] || continue
   db="influencia_t_$suite"
   dropdb --if-exists "$db" >/dev/null 2>&1; createdb "$db" || exit 2

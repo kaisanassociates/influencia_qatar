@@ -118,6 +118,8 @@ export const referralCodeSchema = z.object({
 });
 
 export const registrationReferenceSettingsSchema = z.object({
+  edition_id: z.string().uuid(),
+  edition_code: z.string().trim().min(1).max(20),
   prefix: z.string().transform((v) => v.trim().toUpperCase())
     .pipe(z.string().min(2).max(24).regex(/^[A-Z0-9]+(?:-[A-Z0-9]+)*$/, "Use letters, numbers, and single hyphens between groups")),
   digits: z.coerce.number().int().min(1).max(9),

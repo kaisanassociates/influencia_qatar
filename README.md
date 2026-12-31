@@ -22,7 +22,7 @@ No secrets in Git. Production deploys and destructive DB changes need explicit h
 
 ## Payments
 Methods and fees are configured per edition under **Admin → Payment settings**. Super admins can create fixed-amount referral offers under **Admin → Referral codes**; each code has a maximum use count and can be redeemed once per participant.
-New registrations receive ordered IDs in the `IRGQA27NNN` format; older references remain valid for status lookup.
+Each edition has its own configurable registration ID prefix and digit width under **Admin → Registration ID format**; existing IDs remain unchanged and references stay unique across events. Older references remain valid for status lookup.
 Finance admins can record manual advance receipts against an agreed total. An advance reserves a seat but does not confirm the participant; checkout collects only the remaining balance, and approval requires the full agreed amount to be received.
 UPI/bank/venue need no gateway. Razorpay appears only when `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` are set (use **test** keys in development).
 Razorpay webhook URL: `<NEXT_PUBLIC_SITE_URL>/api/webhooks/razorpay` (events: `payment.captured`, `order.paid`).

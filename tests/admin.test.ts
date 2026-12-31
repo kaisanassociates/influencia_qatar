@@ -88,10 +88,14 @@ describe("settings validation", () => {
     expect(referralCodeSchema.safeParse({ ...base, remark: "r".repeat(501) }).success).toBe(false);
   });
   it("registration ID formats normalize the prefix and require a bounded digit width", () => {
-    expect(registrationReferenceSettingsSchema.parse({ prefix: " irgqa27 ", digits: "3" })).toEqual({ prefix: "IRGQA27", digits: 3 });
-    expect(registrationReferenceSettingsSchema.parse({ prefix: "Event-QA", digits: "5" })).toEqual({ prefix: "EVENT-QA", digits: 5 });
-    expect(registrationReferenceSettingsSchema.safeParse({ prefix: "bad prefix", digits: "3" }).success).toBe(false);
-    expect(registrationReferenceSettingsSchema.safeParse({ prefix: "IRGQA27", digits: "10" }).success).toBe(false);
+    const base = { edition_id: "00000000-0000-4000-8000-000000000000", edition_code: "INF4" };
+    expect(registrationReferenceSettingsSchema.parse({ ...base, prefix: " irgqa27 ", digits: "3" }))
+      .toMatchObject({ ...base, prefix: "IRGQA27", digits: 3 });
+    expect(registrationReferenceSettingsSchema.parse({ ...base, edition_code: "INF5", prefix: "Event-QA", digits: "5" }))
+      .toMatchObject({ ...base, edition_code: "INF5", prefix: "EVENT-QA", digits: 5 });
+    expect(registrationReferenceSettingsSchema.safeParse({ ...base, prefix: "bad prefix", digits: "3" }).success).toBe(false);
+    expect(registrationReferenceSettingsSchema.safeParse({ ...base, prefix: "IRGQA27", digits: "10" }).success).toBe(false);
+    expect(registrationReferenceSettingsSchema.safeParse({ ...base, edition_id: "bad", prefix: "IRGQA27", digits: "3" }).success).toBe(false);
   });
 });
 
