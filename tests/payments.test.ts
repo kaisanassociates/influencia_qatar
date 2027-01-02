@@ -5,7 +5,7 @@ import { validateProof, MAX_PROOF_BYTES } from "@/modules/payments/upload";
 import { buildUpiUri, isValidUpiId } from "@/modules/payments/upi";
 import { createOrder, verifyCheckoutSignature, verifyWebhookSignature } from "@/modules/payments/razorpay";
 import {
-  adminRecordRefund, adminRejectPayment, adminVerifyPayment, choosePayment, confirmRazorpay, getPaymentView, handleRazorpayWebhook, handleStripeWebhook, redeemReferralCode,
+  adminRecordRefund, adminRejectPayment, adminVerifyPayment, choosePayment, confirmRazorpay, getPaymentView, getStripePaymentReturnDetails, handleRazorpayWebhook, handleStripeWebhook, redeemReferralCode,
   PermissionError, publicConfig, startRazorpay, stripeSessionParams, submitProof, type Deps, type MethodSetting, type PaymentRepository, type PaymentRow,
 } from "@/modules/payments/service";
 import type { StatusRecord } from "@/modules/registration/service";
@@ -161,6 +161,26 @@ describe("public payment flow", () => {
     expect(await handleStripeWebhook(event, p)).toBe("processed");
     expect(p.calls).toContain("gw:cs_test_1:pi_1:1000:stripe_webhook");
     expect(await handleStripeWebhook(event, p)).toBe("duplicate");
+  });
+  it("shows Stripe return details only after matching a paid session to its ledger row", async () => {
+    const p = repo([]);
+    p.payments.set("payment-1", {
+      id: "payment-1", registrationId: "r1", status: "verified", amount: 1000, currency: "QAR", method: "stripe",
+      gatewayOrderId: "cs_test_123", rejectionReason: null, transactionRef: "pi_123",
+    });
+    const stripe = { checkout: { sessions: { retrieve: async () => ({
+      id: "cs_test_123", status: "complete", payment_status: "paid", amount_total: 100000, currency: "qar",
+      payment_intent: "pi_123", metadata: { payment_id: "payment-1" },
+    }) } } } as unknown as import("stripe").default;
+    await expect(getStripePaymentReturnDetails("cs_test_123", stripe, p)).resolves.toEqual({
+      transactionId: "pi_123", amount: 1000, currency: "QAR", paymentVerified: true,
+    });
+    await expect(getStripePaymentReturnDetails("cs_test_wrong", stripe, p)).resolves.toBeNull();
+    const badAmountStripe = { checkout: { sessions: { retrieve: async () => ({
+      id: "cs_test_123", status: "complete", payment_status: "paid", amount_total: 100001, currency: "qar",
+      payment_intent: "pi_123", metadata: { payment_id: "payment-1" },
+    }) } } } as unknown as import("stripe").default;
+    await expect(getStripePaymentReturnDetails("cs_test_123", badAmountStripe, p)).resolves.toBeNull();
   });
   it("works with no payment methods enabled", async () => {
     const r = await getPaymentView(creds, deps(repo([])));

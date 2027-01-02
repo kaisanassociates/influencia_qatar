@@ -53,7 +53,7 @@ export function publicConfig(code: string, config: Record<string, unknown>) {
 
 export interface PublicMethod { code: string; label: string; amount: number; baseFee: number; discountLabel: string | null; currency: string; config: Record<string, string> }
 export interface PaymentView {
-  payment: Pick<PaymentRow, "id" | "status" | "amount" | "currency" | "method" | "rejectionReason"> | null;
+  payment: Pick<PaymentRow, "id" | "status" | "amount" | "currency" | "method" | "rejectionReason" | "transactionRef"> | null;
   methods: PublicMethod[];
   registrationStatus: string;
   referralApplied: boolean;
@@ -92,7 +92,7 @@ export async function getPaymentView(creds: Record<string, unknown>, d: Deps): P
         currency: m.currency, config: publicConfig(m.code, m.config) };
     });
   return { ok: true, view: { registrationStatus: r.status, methods,
-    payment: payment ? { id: payment.id, status: payment.status, amount: payment.amount, currency: payment.currency, method: payment.method, rejectionReason: payment.rejectionReason } : null,
+    payment: payment ? { id: payment.id, status: payment.status, amount: payment.amount, currency: payment.currency, method: payment.method, rejectionReason: payment.rejectionReason, transactionRef: payment.transactionRef } : null,
     referralApplied: !!r.referralDiscount, referralLabel: r.referralDiscount?.label ?? null, balance } };
 }
 
@@ -229,6 +229,38 @@ export async function startStripeCheckout(
   if (!session.client_secret) return { ok: false, error: "unavailable" };
   await d.pay.setGatewayOrder(payment.id, session.id);
   return { ok: true, sessionId: session.id, clientSecret: session.client_secret };
+}
+
+export interface StripePaymentReturnDetails {
+  transactionId: string;
+  amount: number;
+  currency: string;
+  paymentVerified: boolean;
+}
+
+export async function getStripePaymentReturnDetails(
+  sessionId: string,
+  stripe: Stripe,
+  pay: Pick<PaymentRepository, "getPayment">,
+): Promise<StripePaymentReturnDetails | null> {
+  if (!/^cs_(test|live)_[A-Za-z0-9]+$/.test(sessionId)) return null;
+  const session = await stripe.checkout.sessions.retrieve(sessionId);
+  const paymentId = session.metadata?.payment_id;
+  const transactionId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
+  if (session.id !== sessionId || session.status !== "complete" || session.payment_status !== "paid" || !paymentId || !transactionId
+    || session.amount_total === null || !session.currency) return null;
+
+  const payment = await pay.getPayment(paymentId);
+  if (!payment || payment.method !== "stripe" || payment.gatewayOrderId !== session.id
+    || payment.currency.toLowerCase() !== session.currency
+    || Math.round(payment.amount * 100) !== session.amount_total) return null;
+
+  return {
+    transactionId,
+    amount: payment.amount,
+    currency: payment.currency,
+    paymentVerified: payment.status === "verified",
+  };
 }
 
 export async function handleStripeWebhook(event: Stripe.Event, pay: PaymentRepository): Promise<WebhookOutcome> {
