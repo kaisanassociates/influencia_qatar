@@ -5,8 +5,8 @@ import { validateProof, MAX_PROOF_BYTES } from "@/modules/payments/upload";
 import { buildUpiUri, isValidUpiId } from "@/modules/payments/upi";
 import { createOrder, verifyCheckoutSignature, verifyWebhookSignature } from "@/modules/payments/razorpay";
 import {
-  adminRecordRefund, adminRejectPayment, adminVerifyPayment, choosePayment, confirmRazorpay, getPaymentView, handleRazorpayWebhook, redeemReferralCode,
-  PermissionError, publicConfig, startRazorpay, submitProof, type Deps, type MethodSetting, type PaymentRepository, type PaymentRow,
+  adminRecordRefund, adminRejectPayment, adminVerifyPayment, choosePayment, confirmRazorpay, getPaymentView, handleRazorpayWebhook, handleStripeWebhook, redeemReferralCode,
+  PermissionError, publicConfig, startRazorpay, stripeSessionParams, submitProof, type Deps, type MethodSetting, type PaymentRepository, type PaymentRow,
 } from "@/modules/payments/service";
 import type { StatusRecord } from "@/modules/registration/service";
 
@@ -16,6 +16,7 @@ const creds = { reference: "INF3-ABC234", contact: "t@example.com" };
 const upi: MethodSetting = { code: "upi", label: "UPI", provider: "manual", feeAmount: 1000, currency: "INR", discounts: [], deadline: null, version: 1,
   config: { upi_id: "x@upi", instructions: "Pay", secret_internal_note: "DO NOT LEAK" } };
 const rzp: MethodSetting = { ...upi, code: "razorpay", label: "Razorpay", provider: "razorpay", config: {} };
+const stripeMethod: MethodSetting = { ...upi, code: "stripe", label: "Stripe", provider: "stripe", config: {} };
 
 function repo(methods: MethodSetting[] = [upi, rzp]) {
   const calls: string[] = [];
@@ -39,7 +40,7 @@ function repo(methods: MethodSetting[] = [upi, rzp]) {
   };
   return r;
 }
-const deps = (pay: PaymentRepository, razorpay: Deps["razorpay"] = null): Deps => ({ reg: { findForStatus: async () => rec }, pay, razorpay });
+const deps = (pay: PaymentRepository, razorpay: Deps["razorpay"] = null, stripe = false): Deps => ({ reg: { findForStatus: async () => rec }, pay, razorpay, stripe });
 const RZP = { keyId: "rzp_test_x", keySecret: "sek", webhookSecret: "whsec" };
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0]);
 
@@ -122,6 +123,44 @@ describe("public payment flow", () => {
     expect(JSON.stringify(r.view)).not.toContain("DO NOT LEAK");
     const withR = await getPaymentView(creds, deps(repo(), RZP));
     if (withR.ok) expect(withR.view.methods.map((m) => m.code)).toEqual(["upi", "razorpay"]);
+  });
+  it("offers Stripe only when configured and uses the server-recorded amount for an embedded session", async () => {
+    const p = repo([upi, stripeMethod]);
+    expect(await getPaymentView(creds, deps(p))).toMatchObject({ ok: true, view: { methods: [{ code: "upi" }] } });
+    expect(await getPaymentView(creds, deps(p, null, true))).toMatchObject({ ok: true, view: { methods: [{ code: "upi" }, { code: "stripe" }] } });
+    const params = stripeSessionParams({
+      id: "payment-1", registrationId: "registration-1", status: "pending", amount: 1700, currency: "QAR",
+      method: "stripe", gatewayOrderId: null, rejectionReason: null, transactionRef: null,
+    }, "https://example.org/registration-status?session_id={CHECKOUT_SESSION_ID}");
+    expect(params).toMatchObject({
+      ui_mode: "form",
+      mode: "payment",
+      billing_address_collection: "auto",
+      phone_number_collection: { enabled: false },
+      automatic_tax: { enabled: false },
+      submit_type: "auto",
+      integration_identifier: "custom_embedded_web_0001",
+      return_url: "https://example.org/registration-status?session_id={CHECKOUT_SESSION_ID}",
+      line_items: [{ price_data: { currency: "qar", unit_amount: 170000 }, quantity: 1 }],
+    });
+    expect(params).not.toHaveProperty("payment_method_collection");
+  });
+  it("records Stripe sessions only when the paid amount, currency, and payment record match", async () => {
+    const p = repo([upi, stripeMethod]);
+    p.payments.set("payment-1", {
+      id: "payment-1", registrationId: "r1", status: "pending", amount: 1000, currency: "QAR", method: "stripe",
+      gatewayOrderId: "cs_test_1", rejectionReason: null, transactionRef: null,
+    });
+    const event = {
+      id: "evt_1", type: "checkout.session.completed",
+      data: { object: {
+        id: "cs_test_1", status: "complete", payment_status: "paid", amount_total: 100000, currency: "qar",
+        payment_intent: "pi_1", metadata: { payment_id: "payment-1" },
+      } },
+    } as unknown as import("stripe").default.Event;
+    expect(await handleStripeWebhook(event, p)).toBe("processed");
+    expect(p.calls).toContain("gw:cs_test_1:pi_1:1000:stripe_webhook");
+    expect(await handleStripeWebhook(event, p)).toBe("duplicate");
   });
   it("works with no payment methods enabled", async () => {
     const r = await getPaymentView(creds, deps(repo([])));

@@ -24,6 +24,20 @@ if (rzSet.length === 3) {
   if (!production && /^rzp_live_/.test(env.RAZORPAY_KEY_ID)) errors.push("RAZORPAY_KEY_ID is a LIVE key in a non-production environment");
 } else warnings.push("Razorpay not configured — UPI/bank/venue payments still work");
 
+const stripe = ["NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"];
+const stripeSet = stripe.filter((k) => env[k]);
+if (stripeSet.length && stripeSet.length < stripe.length) errors.push(`Stripe is half-configured (${stripeSet.join(", ")} set; need all three or none)`);
+if (stripeSet.length === stripe.length) {
+  if (!/^pk_(test|live)_/.test(env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)) errors.push("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY must be a Stripe publishable key");
+  if (!/^sk_(test|live)_/.test(env.STRIPE_SECRET_KEY)) errors.push("STRIPE_SECRET_KEY must be a Stripe secret key");
+  if (!/^whsec_/.test(env.STRIPE_WEBHOOK_SECRET)) errors.push("STRIPE_WEBHOOK_SECRET must be a webhook signing secret");
+  const publishableIsTest = env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY.startsWith("pk_test_");
+  const secretIsTest = env.STRIPE_SECRET_KEY.startsWith("sk_test_");
+  if (publishableIsTest !== secretIsTest) errors.push("Stripe publishable and secret keys must use the same test/live mode");
+  if (production && secretIsTest) warnings.push("STRIPE_SECRET_KEY is a TEST key on a production deploy (fine for a rehearsal, wrong for real payments)");
+  if (!production && !secretIsTest) errors.push("STRIPE_SECRET_KEY is a LIVE key in a non-production environment");
+} else warnings.push("Stripe not configured — existing payment methods still work");
+
 should("EMAIL_PROVIDER_API_KEY", "no emails will be delivered (they are logged as failed)"); should("EMAIL_FROM", "needed with EMAIL_PROVIDER_API_KEY, e.g. Influencia <no-reply@your-domain>");
 if (!!env.EMAIL_PROVIDER_API_KEY !== !!env.EMAIL_FROM) errors.push("EMAIL_PROVIDER_API_KEY and EMAIL_FROM must be set together");
 

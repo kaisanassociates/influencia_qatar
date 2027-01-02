@@ -1,4 +1,5 @@
 import { can, type Permission, type Role } from "@/lib/rbac";
+import type Stripe from "stripe";
 import { authenticateRegistrant, type RegistrationRepository, type StatusRecord } from "@/modules/registration/service";
 import { computeFee, type Discount } from "./fees";
 import { createOrder, verifyCheckoutSignature, verifyWebhookSignature } from "./razorpay";
@@ -36,7 +37,7 @@ export interface PaymentRepository {
 }
 
 export interface RazorpayConfig { keyId: string; keySecret: string; webhookSecret: string }
-export interface Deps { reg: Pick<RegistrationRepository, "findForStatus">; pay: PaymentRepository; razorpay: RazorpayConfig | null; fetchImpl?: typeof fetch; now?: Date }
+export interface Deps { reg: Pick<RegistrationRepository, "findForStatus">; pay: PaymentRepository; razorpay: RazorpayConfig | null; stripe: boolean; fetchImpl?: typeof fetch; now?: Date }
 
 /** Only these keys of a method's config are ever sent to the browser. */
 const PUBLIC_KEYS: Record<string, string[]> = {
@@ -81,6 +82,7 @@ export async function getPaymentView(creds: Record<string, unknown>, d: Deps): P
   const now = d.now ?? new Date();
   const methods: PublicMethod[] = settings
     .filter((m) => (m.provider === "razorpay" ? d.razorpay !== null : true))
+      .filter((m) => (m.provider === "stripe" ? d.stripe : true))
     .filter((m) => !m.deadline || now <= new Date(m.deadline))
     .filter((m) => !balance || balance.balanceDue > 0 && m.currency === balance.currency)
     .map((m) => {
@@ -115,7 +117,7 @@ export async function choosePayment(creds: Record<string, unknown>, method: stri
   const r = await auth(creds, d); if (!r) return { ok: false, error: "unauthorized" };
   if (["confirmed", "rejected", "cancelled"].includes(r.status)) return { ok: false, error: "invalid_payment" };
   const settings = (await d.pay.listMethods(r.editionId)).find((m) => m.code === method);
-  if (!settings || (settings.provider === "razorpay" && !d.razorpay)) return { ok: false, error: "method_unavailable" };
+  if (!settings || (settings.provider === "razorpay" && !d.razorpay) || (settings.provider === "stripe" && !d.stripe)) return { ok: false, error: "method_unavailable" };
   const now = d.now ?? new Date();
   if (settings.deadline && now > new Date(settings.deadline)) return { ok: false, error: "method_unavailable" };
   const balance = await d.pay.getRegistrationFinance(r.registrationId);
@@ -166,6 +168,86 @@ export async function startRazorpay(creds: Record<string, unknown>, paymentId: s
     await d.pay.setGatewayOrder(p.id, order.id);
     return { ok: true, orderId: order.id, keyId: d.razorpay.keyId, amount: p.amount, currency: p.currency };
   } catch { return { ok: false, error: "unavailable" }; }
+}
+
+export function stripeSessionParams(payment: PaymentRow, returnUrl: string): Stripe.Checkout.SessionCreateParams {
+  const unitAmount = Math.round(payment.amount * 100);
+  if (!Number.isSafeInteger(unitAmount) || unitAmount <= 0) throw new Error("invalid_stripe_amount");
+  return {
+    ui_mode: "form",
+    mode: "payment",
+    billing_address_collection: "auto",
+    phone_number_collection: { enabled: false },
+    automatic_tax: { enabled: false },
+    submit_type: "auto",
+    integration_identifier: "custom_embedded_web_0001",
+    return_url: returnUrl,
+    client_reference_id: payment.id,
+    metadata: { payment_id: payment.id },
+    line_items: [{
+      price_data: {
+        currency: payment.currency.toLowerCase(),
+        unit_amount: unitAmount,
+        product_data: { name: "Influencia registration payment" },
+      },
+      quantity: 1,
+    }],
+  };
+}
+
+export async function startStripeCheckout(
+  creds: Record<string, unknown>,
+  paymentId: string,
+  d: Deps,
+  stripe: Stripe,
+  returnUrl: string,
+): Promise<PayResult<{ sessionId: string; clientSecret: string }>> {
+  if (!d.stripe) return { ok: false, error: "method_unavailable" };
+  const registration = await auth(creds, d);
+  if (!registration) return { ok: false, error: "unauthorized" };
+  if (["confirmed", "rejected", "cancelled"].includes(registration.status)) return { ok: false, error: "invalid_payment" };
+  const [settings, payment] = await Promise.all([
+    d.pay.listMethods(registration.editionId),
+    d.pay.getPayment(paymentId),
+  ]);
+  const method = settings.find((item) => item.code === "stripe" && item.provider === "stripe");
+  if (!method || (method.deadline && (d.now ?? new Date()) > new Date(method.deadline))) return { ok: false, error: "method_unavailable" };
+  if (!payment || payment.registrationId !== registration.registrationId || payment.method !== "stripe" || payment.status !== "pending") {
+    return { ok: false, error: "invalid_payment" };
+  }
+
+  if (payment.gatewayOrderId) {
+    const existing = await stripe.checkout.sessions.retrieve(payment.gatewayOrderId);
+    if (existing.metadata?.payment_id !== payment.id) return { ok: false, error: "invalid_payment" };
+    if (existing.status === "open" && existing.client_secret) {
+      return { ok: true, sessionId: existing.id, clientSecret: existing.client_secret };
+    }
+    if (existing.status === "complete") return { ok: false, error: "payment_in_progress" };
+  }
+
+  const session = await stripe.checkout.sessions.create(stripeSessionParams(payment, returnUrl));
+  if (!session.client_secret) return { ok: false, error: "unavailable" };
+  await d.pay.setGatewayOrder(payment.id, session.id);
+  return { ok: true, sessionId: session.id, clientSecret: session.client_secret };
+}
+
+export async function handleStripeWebhook(event: Stripe.Event, pay: PaymentRepository): Promise<WebhookOutcome> {
+  const fresh = await pay.recordWebhook("stripe", event.id, event, true);
+  if (event.type !== "checkout.session.completed" && event.type !== "checkout.session.async_payment_succeeded") {
+    return fresh ? "ignored" : "duplicate";
+  }
+  const session = event.data.object as Stripe.Checkout.Session;
+  const paymentId = session.metadata?.payment_id;
+  const paymentIntentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
+  if (session.payment_status !== "paid" || !paymentId || !paymentIntentId || session.amount_total === null || !session.currency) {
+    return fresh ? "ignored" : "duplicate";
+  }
+  const payment = await pay.getPayment(paymentId);
+  if (!payment || payment.method !== "stripe" || payment.gatewayOrderId !== session.id || payment.currency.toLowerCase() !== session.currency) {
+    return fresh ? "ignored" : "duplicate";
+  }
+  await pay.applyGateway(session.id, paymentIntentId, session.amount_total / 100, "stripe_webhook");
+  return fresh ? "processed" : "duplicate";
 }
 
 /** Browser-reported success is only a hint; the HMAC signature (server-side) is what counts. */

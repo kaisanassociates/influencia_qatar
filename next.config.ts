@@ -9,17 +9,17 @@ const sb = supabaseHost ?? "*.supabase.co";
 /**
  * Content-Security-Policy. Scripts keep 'unsafe-inline' because Next.js emits inline bootstrap/RSC scripts and a
  * nonce-based policy would force every page to render dynamically (losing static caching). Everything else is tightly allow-listed.
- * Third parties: Supabase (storage/API), YouTube (privacy-enhanced embeds + thumbnails), Vimeo, Instagram, Facebook, Razorpay Checkout.
+ * Third parties: Supabase (storage/API), YouTube (privacy-enhanced embeds + thumbnails), Vimeo, Instagram, Facebook, Razorpay and Stripe Checkout.
  */
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' https://checkout.razorpay.com${dev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' https://js.stripe.com https://checkout.stripe.com https://checkout.razorpay.com${dev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: https://${sb} https://i.ytimg.com`,
+  `img-src 'self' data: blob: https://${sb} https://i.ytimg.com https://*.stripe.com`,
   "font-src 'self' data:",
   `media-src 'self' blob: https://${sb}`,
-  "frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.instagram.com https://www.facebook.com https://api.razorpay.com https://checkout.razorpay.com",
-  `connect-src 'self' https://${sb} wss://${sb} https://api.razorpay.com https://lumberjack.razorpay.com${dev ? " ws: http://localhost:*" : ""}`,
+  "frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.instagram.com https://www.facebook.com https://api.razorpay.com https://checkout.razorpay.com https://checkout.stripe.com https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com",
+  `connect-src 'self' https://${sb} wss://${sb} https://api.razorpay.com https://lumberjack.razorpay.com https://api.stripe.com https://checkout.stripe.com${dev ? " ws: http://localhost:*" : ""}`,
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",

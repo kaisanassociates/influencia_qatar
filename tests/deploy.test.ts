@@ -22,6 +22,13 @@ describe("scripts/check-env.mjs", () => {
     expect(run({ ...GOOD, NEXT_PUBLIC_SERVICE_KEY: "oops" }).status).toBe(1);
     expect(run({ ...GOOD, RAZORPAY_KEY_ID: "rzp_test_a" }).status).toBe(1);
     expect(run({ ...GOOD, EMAIL_PROVIDER_API_KEY: "k" }).status).toBe(1);
+    expect(run({ ...GOOD, STRIPE_SECRET_KEY: "sk_test_a" }).status).toBe(1);
+  });
+  it("validates Stripe key mode and warns about test keys in production", () => {
+    const stripe = { NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_test_a", STRIPE_SECRET_KEY: "sk_test_b", STRIPE_WEBHOOK_SECRET: "whsec_test" };
+    expect(run({ ...GOOD, ...stripe }).stdout).toMatch(/TEST key/);
+    expect(run({ ...GOOD, ...stripe, NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_live_a" }).status).toBe(1);
+    expect(run({ ...GOOD, ...stripe }, []).status).toBe(0);
   });
   it("warns (does not fail) about test Razorpay keys and non-required MFA in production", () => {
     const r = run({ ...GOOD, ADMIN_MFA: "optional", RAZORPAY_KEY_ID: "rzp_test_a", RAZORPAY_KEY_SECRET: "s", RAZORPAY_WEBHOOK_SECRET: "w" });

@@ -117,7 +117,7 @@ describe("deployment portability", () => {
     }
   });
   it("outbound hosts are limited to the documented third parties", () => {
-    const allowed = /(supabase\.co|api\.resend\.com|api\.razorpay\.com|checkout\.razorpay\.com|youtube(-nocookie)?\.com|youtu\.be|i\.ytimg\.com|vimeo\.com|wa\.me|schema\.org|openapi\.vercel\.sh|chat\.whatsapp\.com|facebook\.com|instagram\.com|linkedin\.com|fb\.com|fb\.me|example\.com|w3\.org|github\.com|react\.dev|nextjs\.org|resend\.com|lumberjack\.razorpay\.com|api\.razorpay|kaisanassociates\.org)/i;
+    const allowed = /(supabase\.co|api\.resend\.com|api\.razorpay\.com|checkout\.razorpay\.com|js\.stripe\.com|youtube(-nocookie)?\.com|youtu\.be|i\.ytimg\.com|vimeo\.com|wa\.me|schema\.org|openapi\.vercel\.sh|chat\.whatsapp\.com|facebook\.com|instagram\.com|linkedin\.com|fb\.com|fb\.me|example\.com|w3\.org|github\.com|react\.dev|nextjs\.org|resend\.com|lumberjack\.razorpay\.com|api\.razorpay|kaisanassociates\.org)/i;
     for (const f of files.filter((x) => !/schemas\.ts$|video\.ts$/.test(x))) {
       for (const m of read(f).matchAll(/https?:\/\/([a-z0-9.*-]+\.[a-z]{2,})/gi)) expect(m[1], `${rel(f)} -> ${m[0]}`).toMatch(allowed);
     }
