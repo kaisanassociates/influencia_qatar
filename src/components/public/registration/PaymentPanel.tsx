@@ -103,7 +103,10 @@ export function PaymentPanel({ reference, contact }: { reference: string; contac
   if (p && ["proof_submitted", "under_verification"].includes(p.status))
     return <Box title="Payment submitted"><p>Your payment details are with our team for verification. Your seat is confirmed only after verification and organizer approval. Check progress any time on the Registration Status page.</p></Box>;
   if (p && ["verified"].includes(p.status))
-    return <Box title="Payment verified"><p>Thank you. Your payment is verified. The organizers will now approve your seat and you’ll be notified.</p></Box>;
+    return <Box title="Payment verified">
+      <p>Thank you. Your payment is verified. The organizers will now approve your seat and you’ll be notified.</p>
+      {p.method === "stripe" && p.transactionRef && <p className="mt-3 text-sm">Stripe transaction ID: <strong className="break-all font-mono text-xs">{p.transactionRef}</strong></p>}
+    </Box>;
   if (p && ["refunded", "partially_refunded"].includes(p.status))
     return <Box title="Payment refunded"><p>A refund has been recorded for this registration. Contact the team for details.</p></Box>;
   if (view.balance && view.balance.balanceDue <= 0)
