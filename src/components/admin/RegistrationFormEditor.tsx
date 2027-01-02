@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { btn, btnGhost, Card, field } from "@/components/admin/ui";
+import { UploadField } from "@/components/admin/UploadField";
 import { saveRegistrationForm } from "@/modules/content/actions";
 import { DEFAULT_PHONE_COUNTRY, isPhoneCountryCode, PHONE_COUNTRIES } from "@/modules/registration/phone-countries";
 import {
@@ -170,6 +171,13 @@ export function RegistrationFormEditor({ initialConfig, editionCode }: { initial
                     <input value={item.hint} maxLength={160} onChange={(event) => updateField(item.key, { hint: event.target.value })} className={`${field} mt-1`} />
                   </label>
                 </div>
+                {item.kind === "image_upload" && <UploadField
+                  name={`${item.key}_sample_image`}
+                  folder="registration-samples"
+                  label="Sample image for participants (optional)"
+                  initial={item.sample_image}
+                  onPathChange={(sample_image) => updateField(item.key, { sample_image: sample_image || undefined })}
+                />}
                 {OPTION_KINDS.has(item.kind) && <div>
                   <p className="mb-2 text-sm font-medium">Choices</p>
                   <div className="space-y-2">

@@ -68,6 +68,24 @@ describe("registration form configuration", () => {
     expect(isSafeRegistrationImagePath(submission.custom_12345678, "INF3")).toBe(false);
   });
 
+  it("accepts optional sample images only on image upload questions with safe media paths", () => {
+    const sample: RegistrationFormField = {
+      key: "custom_12345678",
+      kind: "image_upload",
+      label: "Upload a photo",
+      hint: "",
+      required: false,
+      sample_image: "registration-samples/123e4567-e89b-12d3-a456-426614174000.jpg",
+    };
+    expect(registrationFormConfigSchema.safeParse({ fields: [...cloneFields(), sample] }).success).toBe(true);
+    expect(registrationFormConfigSchema.safeParse({
+      fields: [...cloneFields(), { ...sample, sample_image: "misc/example.jpg" }],
+    }).success).toBe(false);
+    expect(registrationFormConfigSchema.safeParse({
+      fields: [...cloneFields(), { ...sample, kind: "short_answer" }],
+    }).success).toBe(false);
+  });
+
   it("checks image MIME and size and validates uploaded file signatures", () => {
     expect(checkRegistrationImage("image/png", REGISTRATION_IMAGE_MAX_BYTES)).toMatchObject({ ok: true, ext: "png" });
     expect(checkRegistrationImage("image/gif", 100)).toMatchObject({ ok: false, reason: "type" });

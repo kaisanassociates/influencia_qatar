@@ -28,6 +28,7 @@ export interface RegistrationFormField {
   label: string;
   hint: string;
   required: boolean;
+  sample_image?: string;
   options?: RegistrationOption[];
 }
 
@@ -68,8 +69,12 @@ const fieldSchema = z.object({
   label: z.string().trim().min(1).max(80),
   hint: z.string().trim().max(160),
   required: z.boolean(),
+  sample_image: z.string().regex(/^registration-samples\/[A-Za-z0-9_-]+\.(jpg|png|webp|avif)$/).optional(),
   options: z.array(optionSchema).max(50).optional(),
 }).strict().superRefine((field, ctx) => {
+  if (field.sample_image && field.kind !== "image_upload") {
+    ctx.addIssue({ code: "custom", path: ["sample_image"], message: "Sample images are only supported for image upload questions." });
+  }
   const choices = choiceKinds.has(field.kind);
   if (choices && (!field.options || field.options.length === 0)) {
     ctx.addIssue({ code: "custom", path: ["options"], message: "Add at least one option." });

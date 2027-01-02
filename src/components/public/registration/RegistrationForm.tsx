@@ -1,10 +1,12 @@
 "use client";
+import Image from "next/image";
 import Link from "next/link";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import type { CountryCode } from "libphonenumber-js/min";
 import { createClient } from "@/lib/supabase/browser";
 import { requestRegistrationImageUpload, submitRegistration, type RegisterState } from "@/modules/registration/actions";
 import { waLink } from "@/modules/events/site-content";
+import { mediaUrl } from "@/modules/content/media";
 import type { RegistrationFormConfig, RegistrationFormField } from "@/modules/registration/form-config";
 import { REGISTRATION_IMAGE_BUCKET } from "@/modules/registration/image-upload";
 import { DEFAULT_PHONE_COUNTRY, isPhoneCountryCode, PHONE_COUNTRIES, phoneCallingCode } from "@/modules/registration/phone-countries";
@@ -64,6 +66,7 @@ export function RegistrationForm({ editionTitle, editionLabel, editionCode, offi
   const renderField = (item: RegistrationFormField) => {
     const error = errors(item.key);
     const hint = item.hint || undefined;
+    const sampleImage = item.kind === "image_upload" ? mediaUrl(item.sample_image) : null;
     switch (item.kind) {
       case "email":
         return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}><input {...sel(item.key)} type="email" autoComplete="email" required={item.required} /></Field>;
@@ -115,8 +118,16 @@ export function RegistrationForm({ editionTitle, editionLabel, editionCode, offi
         return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}><input {...sel(item.key)} type="number" inputMode="decimal" step="any" required={item.required} /></Field>;
       case "image_upload":
         return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}>
-          <input {...sel(item.key)} type="file" accept={IMAGE_ACCEPT} required={item.required} className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-warm file:px-3 file:py-2" />
-          <p className="mt-1 text-xs text-charcoal/70">JPG, PNG or WebP · maximum 5 MB</p>
+          <div className={sampleImage ? "flex flex-wrap items-start gap-4" : undefined}>
+            <div className="min-w-0 flex-1">
+              <input {...sel(item.key)} type="file" accept={IMAGE_ACCEPT} required={item.required} className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-warm file:px-3 file:py-2" />
+              <p className="mt-1 text-xs text-charcoal/70">JPG, PNG or WebP · maximum 5 MB</p>
+            </div>
+            {sampleImage && <div className="shrink-0">
+              <p className="mb-1 text-xs font-medium text-charcoal/70">Sample photo</p>
+              <Image src={sampleImage} alt={`Example for ${item.label}`} width={160} height={120} className="h-24 w-32 rounded-lg border border-charcoal/10 bg-warm object-contain p-1" />
+            </div>}
+          </div>
         </Field>;
       case "dropdown":
         return <Field key={item.key} label={item.label} name={item.key} errors={error} hint={hint}>
@@ -203,6 +214,11 @@ export function RegistrationForm({ editionTitle, editionLabel, editionCode, offi
           const { error: storageError } = await createClient().storage.from(REGISTRATION_IMAGE_BUCKET)
             .uploadToSignedUrl(ticket.path, ticket.token, image, { contentType: image.type });
           if (storageError) {
+            console.error("Registration image storage upload failed", {
+              errorName: storageError.name,
+              statusCode: storageError.statusCode,
+              message: storageError.message,
+            });
             setUploadError(IMAGE_UPLOAD_ERRORS.unavailable);
             return;
           }

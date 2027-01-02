@@ -28,22 +28,28 @@ export async function resolveEdition(code?: string): Promise<{ edition: EditionL
 
 export async function dashboard(edition: EditionLite, includeFinance = true, includeRegistrations = true) {
   const d = db();
+  const [regs, att, pays, advances] = await Promise.all([
+    includeRegistrations
+      ? d.from("registrations").select("status,category,seat_held").eq("edition_id", edition.id).limit(10000)
+      : Promise.resolve(null),
+    includeRegistrations
+      ? d.from("attendance").select("id,registrations!inner(edition_id)", { count: "exact", head: true }).eq("registrations.edition_id", edition.id)
+      : Promise.resolve(null),
+    includeFinance
+      ? d.from("payments").select("status,amount,currency,registrations!inner(edition_id),refunds(amount)").eq("registrations.edition_id", edition.id).limit(10000)
+      : Promise.resolve(null),
+    includeFinance
+      ? d.from("registration_advance_receipts").select("amount,currency,registrations!inner(edition_id)").eq("registrations.edition_id", edition.id).limit(10000)
+      : Promise.resolve(null),
+  ]);
   let regSummary = summarizeRegistrations([], edition.capacity);
-  if (includeRegistrations) {
-    const [regs, att] = await Promise.all([
-      d.from("registrations").select("status,category,seat_held").eq("edition_id", edition.id).limit(10000),
-      d.from("attendance").select("id,registrations!inner(edition_id)", { count: "exact", head: true }).eq("registrations.edition_id", edition.id),
-    ]);
+  if (regs && att) {
     if (regs.error) throw regs.error;
     if (att.error) throw att.error;
     regSummary = summarizeRegistrations((regs.data ?? []) as RegRow[], edition.capacity, att.count ?? 0);
   }
   const payRows: PayRow[] = [];
-  if (includeFinance) {
-    const [pays, advances] = await Promise.all([
-      d.from("payments").select("status,amount,currency,registrations!inner(edition_id),refunds(amount)").eq("registrations.edition_id", edition.id).limit(10000),
-      d.from("registration_advance_receipts").select("amount,currency,registrations!inner(edition_id)").eq("registrations.edition_id", edition.id).limit(10000),
-    ]);
+  if (pays && advances) {
     if (pays.error) throw pays.error;
     if (advances.error) throw advances.error;
     payRows.push(...(pays.data ?? []).map((p: { status: string; amount: string | number; currency: string; refunds: { amount: string | number }[] }) =>
