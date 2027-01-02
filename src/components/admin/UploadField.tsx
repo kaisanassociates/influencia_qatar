@@ -9,7 +9,7 @@ const ERR: Record<string, string> = { type: "That file type isn’t allowed.", s
 const ACCEPT: Record<UploadKind, string> = { image: "image/jpeg,image/png,image/webp,image/avif", video: "video/mp4,video/webm", brochure: "application/pdf" };
 
 /** Uploads straight from the browser to Storage using a one-time signed URL issued after a permission check. */
-export function UploadField({ name, kind = "image", folder, label, initial }: { name: string; kind?: UploadKind; folder: string; label: string; initial?: string | null }) {
+export function UploadField({ name, kind = "image", folder, label, initial, onPathChange }: { name: string; kind?: UploadKind; folder: string; label: string; initial?: string | null; onPathChange?: (path: string) => void }) {
   const [path, setPath] = useState(initial ?? "");
   const [state, setState] = useState<"idle" | "busy" | string>("idle");
   const url = mediaUrl(path);
@@ -25,11 +25,11 @@ export function UploadField({ name, kind = "image", folder, label, initial }: { 
         if (!t.ok) { setState(ERR[t.error] ?? ERR.unavailable); return; }
         const { error } = await createClient().storage.from(MEDIA_BUCKET).uploadToSignedUrl(t.path, t.token, f, { contentType: f.type });
         if (error) { setState(ERR.unavailable); return; }
-        setPath(t.path); setState("idle");
+        setPath(t.path); onPathChange?.(t.path); setState("idle");
       }} />
       {state === "busy" && <p className="mt-1 text-charcoal/60" role="status">Uploading…</p>}
       {state !== "idle" && state !== "busy" && <p className="mt-1 text-red-700" role="alert">{state}</p>}
-      {path && <button type="button" className="mt-1 text-xs underline" onClick={() => setPath("")}>Remove</button>}
+      {path && <button type="button" className="mt-1 text-xs underline" onClick={() => { setPath(""); onPathChange?.(""); }}>Remove</button>}
     </div>
   );
 }

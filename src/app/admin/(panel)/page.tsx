@@ -15,10 +15,13 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   if (!edition) return <p>No edition exists yet. Create one in the database (see README).</p>;
   const finance = can(a.role, "payments.read");
   const registrations = can(a.role, "reports.registration");
-  const [d, formConfig] = await Promise.all([dashboard(edition, finance, registrations), registrations ? adminRegistrationForm() : Promise.resolve(null)]);
+  const [d, formConfig, readiness] = await Promise.all([
+    dashboard(edition, finance, registrations),
+    registrations ? adminRegistrationForm() : Promise.resolve(null),
+    a.role === "super_admin" ? loadReadiness(edition.id) : Promise.resolve(null),
+  ]);
   const categoryLabels = new Map((formConfig?.fields.find((item) => item.key === "category")?.options ?? []).map((item) => [item.value, item.label]));
   const label = (v: string) => v === "unassigned" ? "Uncategorized" : categoryLabels.get(v) ?? v;
-  const readiness = a.role === "super_admin" ? await loadReadiness(edition.id) : null;
   const max = Math.max(1, ...Object.values(d.reg.byCategory));
   return (
     <>

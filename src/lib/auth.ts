@@ -1,6 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { can, ROLES, type Permission, type Role } from "@/lib/rbac";
@@ -9,7 +10,7 @@ import { mfaDecision, parseMfaMode, type MfaDecision } from "@/lib/mfa";
 export interface AdminSession { adminId: string; authUserId: string; role: Role; name: string; email: string; mfa: MfaDecision }
 
 /** Resolves the signed-in Supabase user to an ACTIVE admin_users row, or null. */
-export async function getAdmin(): Promise<AdminSession | null> {
+export const getAdmin = cache(async (): Promise<AdminSession | null> => {
   // Opt into per-request rendering BEFORE the try/catch below: a catch-all must never swallow Next's
   // prerender "postpone" signal (it made Supabase's Date.now() run during prerender).
   await connection();
@@ -29,23 +30,20 @@ export async function getAdmin(): Promise<AdminSession | null> {
     }
     return { adminId: row.id, authUserId: data.user.id, role, name: row.display_name, email: data.user.email ?? "", mfa };
   } catch { return null; }
-}
+});
 
 export class ForbiddenError extends Error { constructor(p: Permission) { super(`forbidden:${p}`); } }
 
-export async function assignedEditionIds(adminId: string): Promise<string[]> {
+export const assignedEditionIds = cache(async (adminId: string): Promise<string[]> => {
   const { data, error } = await createAdminClient().from("admin_edition_assignments").select("edition_id").eq("admin_user_id", adminId);
   if (error) throw new Error(`edition_scope_check_failed:${error.message}`);
   return (data ?? []).map((row) => row.edition_id);
-}
+});
 
 export async function requireEditionAccess(a: AdminSession, permission: Permission, editionId?: string): Promise<void> {
   if (a.role === "super_admin") return;
   if (!editionId) throw new ForbiddenError(permission);
-  const { data, error } = await createAdminClient().from("admin_edition_assignments")
-    .select("edition_id").eq("admin_user_id", a.adminId).eq("edition_id", editionId).maybeSingle();
-  if (error) throw new Error(`edition_scope_check_failed:${error.message}`);
-  if (!data) throw new ForbiddenError(permission);
+  if (!(await assignedEditionIds(a.adminId)).includes(editionId)) throw new ForbiddenError(permission);
 }
 
 /** For server actions and route handlers: throws instead of redirecting on missing permission. */

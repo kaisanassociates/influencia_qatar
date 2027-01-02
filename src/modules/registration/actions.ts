@@ -25,21 +25,45 @@ export type RegistrationImageUploadTicket =
   | { ok: false; error: "type" | "size" | "empty" | "rate_limited" | "unavailable" };
 
 export async function requestRegistrationImageUpload(editionCode: string, fieldKey: string, mime: string, size: number): Promise<RegistrationImageUploadTicket> {
+  let stage = "rate_limit";
   try {
     if (!(await rateLimitShared(`registration-image-upload:${await clientIp()}`, 20, 10 * 60_000))) {
       return { ok: false, error: "rate_limited" };
     }
+    stage = "file_validation";
     const type = checkRegistrationImage(mime, size);
     if (!type.ok) return { ok: false, error: type.reason };
+    stage = "edition_lookup";
     const edition = await getEditionByCode(editionCode);
-    if (!edition) return { ok: false, error: "unavailable" };
+    if (!edition) {
+      console.error("Registration image upload ticket unavailable", { stage, reason: "edition_not_found" });
+      return { ok: false, error: "unavailable" };
+    }
+    stage = "form_config";
     const config = await getRegistrationFormConfig(edition.code);
-    if (!config.fields.some((field) => field.key === fieldKey && field.kind === "image_upload")) return { ok: false, error: "unavailable" };
+    if (!config.fields.some((field) => field.key === fieldKey && field.kind === "image_upload")) {
+      console.error("Registration image upload ticket unavailable", { stage, reason: "field_not_configured" });
+      return { ok: false, error: "unavailable" };
+    }
     const path = `${edition.code}/${crypto.randomUUID()}.${type.ext}`;
+    stage = "signed_upload_url";
     const { data, error } = await createAdminClient().storage.from(REGISTRATION_IMAGE_BUCKET).createSignedUploadUrl(path);
-    if (error || !data) return { ok: false, error: "unavailable" };
+    if (error || !data) {
+      console.error("Registration image upload ticket failed", {
+        stage,
+        errorName: error instanceof Error ? error.name : "missing_data",
+        errorCode: error && "code" in error && typeof error.code === "string" ? error.code : undefined,
+        statusCode: error && "statusCode" in error && typeof error.statusCode === "string" ? error.statusCode : undefined,
+      });
+      return { ok: false, error: "unavailable" };
+    }
     return { ok: true, path, token: data.token };
-  } catch {
+  } catch (error) {
+    console.error("Registration image upload ticket failed", {
+      stage,
+      errorName: error instanceof Error ? error.name : "unknown",
+      errorCode: typeof error === "object" && error !== null && "code" in error && typeof error.code === "string" ? error.code : undefined,
+    });
     return { ok: false, error: "unavailable" };
   }
 }
