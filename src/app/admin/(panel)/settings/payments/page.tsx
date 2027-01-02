@@ -17,7 +17,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     <>
       <PageTitle>Payment settings</PageTitle><Flash ok={sp.ok} err={sp.err} />
       <EditionSwitcher all={all} current={edition} base="/admin/settings/payments" />
-      <p className="mb-4 text-sm text-charcoal/70">Fees apply to new payments only; existing payments keep the fee they were created with. Bank details are configured per edition, so enter the details for that edition’s country. IFSC is optional and India-specific. Never enter card details or gateway secrets here — Razorpay keys live in server environment variables.</p>
+      <p className="mb-4 text-sm text-charcoal/70">Fees apply to new payments only; existing payments keep the fee they were created with. Bank details are configured per edition, so enter the details for that edition’s country. IFSC is optional and India-specific. Never enter card details or gateway secrets here — Stripe and Razorpay keys live in server environment variables.</p>
       <div className="space-y-6">{rows.map((s) => {
         const d = s.discounts[0];
         return (

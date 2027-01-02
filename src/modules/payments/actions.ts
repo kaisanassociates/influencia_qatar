@@ -1,7 +1,7 @@
 "use server";
 import { headers } from "next/headers";
 import { rateLimitShared } from "@/lib/rate-limit";
-import { razorpayConfigured } from "@/lib/env";
+import { razorpayConfigured, stripeConfigured } from "@/lib/env";
 import { supabaseRegistrationRepository } from "@/modules/registration/repository";
 import { supabasePaymentRepository } from "./repository";
 import { upiQrDataUrl, buildUpiUri } from "./upi";
@@ -14,6 +14,7 @@ function deps(): Deps {
   return {
     reg: supabaseRegistrationRepository, pay: supabasePaymentRepository,
     razorpay: razorpayConfigured() ? { keyId: e.RAZORPAY_KEY_ID!, keySecret: e.RAZORPAY_KEY_SECRET!, webhookSecret: e.RAZORPAY_WEBHOOK_SECRET! } : null,
+    stripe: stripeConfigured(),
   };
 }
 async function limited(scope: string, limit: number) {

@@ -34,13 +34,13 @@ Verification evidence is listed in `IMPLEMENTATION_STATUS.md` (Phase 8 report). 
 
 ## Web hardening
 - ✅ Headers (verified on a production build): CSP, HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, COOP, no `X-Powered-By`.
-- 🟡 CSP keeps `script-src 'unsafe-inline'` (Next.js inline bootstrap scripts; a nonce policy would force fully dynamic rendering). Everything else is allow-listed (`object-src 'none'`, `frame-ancestors 'self'`, `base-uri 'self'`). No violations seen on home/register/login; **YouTube/Vimeo/Razorpay embeds were not exercised under the CSP** (no content/keys yet) — test them once real content exists.
-- ✅ CSRF: server actions enforce same-origin; SameSite cookies; the webhook is authenticated by HMAC signature, not cookies.
+- 🟡 CSP keeps `script-src 'unsafe-inline'` (Next.js inline bootstrap scripts; a nonce policy would force fully dynamic rendering). Everything else is allow-listed (`object-src 'none'`, `frame-ancestors 'self'`, `base-uri 'self'`). No violations seen on home/register/login; **YouTube/Vimeo/Razorpay/Stripe embeds were not exercised under the CSP** — test them with real content and test keys.
+- ✅ CSRF: server actions enforce same-origin; SameSite cookies; Razorpay and Stripe webhooks are authenticated by signature, not cookies.
 - ✅ Rate limiting is **shared across instances** (Postgres `rate_limit_hit`) on login, MFA, registration, status lookup, payment steps, certificate verification and QR scans; falls back to in-memory if the database is unreachable. Honeypot on registration.
 - ⬜ CAPTCHA (e.g. Cloudflare Turnstile) is not added; add if bot registrations appear.
 
 ## Payments
-- ✅ Client "success" is never trusted; Razorpay signature + raw-body webhook HMAC verified server-side, idempotent; amounts recomputed from stored settings; fee snapshot per payment; ledger immutable; no card data touched.
+- ✅ Client "success" is never trusted; Razorpay and Stripe webhook signatures are verified server-side; amounts come from the stored payment ledger; fee snapshot per payment; no card data touched.
 - 🟡 Razorpay has never been run against the real API (no keys). Test with Razorpay **test** keys before enabling.
 
 ## Integrity

@@ -6,6 +6,7 @@ import { buildUpiUri } from "@/modules/payments/upi-uri";
 import { formatMoney } from "@/modules/payments/fees";
 import { isOfflineMethod } from "@/modules/payments/rules";
 import { inputCls } from "./Field";
+import { StripeCheckoutForm } from "./StripeCheckoutForm";
 
 const PROOF_ERRORS: Record<string, string> = {
   transaction_ref: "Enter the transaction / UTR reference exactly as shown in your payment app (6–40 letters or digits).",
@@ -160,8 +161,9 @@ export function PaymentPanel({ reference, contact }: { reference: string; contac
               {([["Account number", "account_number"], ["IBAN", "iban"], ["Bank name", "bank_name"], ["Account name", "account_name"], ["Branch", "branch"], ["SWIFT code", "swift_code"], ["IFSC (India only)", "ifsc"]] as const).map(([l, k]) => method.config[k] ? <div key={k} className="contents"><dt className="text-charcoal/70">{l}</dt><dd className="select-all font-medium">{method.config[k]}</dd></div> : null)}
             </dl>)}
           {method.code === "razorpay" && <button type="button" disabled={pending} onClick={payRazorpay} className="rounded-full bg-crimson px-8 py-4 text-sm font-semibold uppercase tracking-[0.15em] text-white hover:bg-maroon disabled:opacity-60">Pay securely online</button>}
+          {method.code === "stripe" && <StripeCheckoutForm reference={reference} contact={contact} paymentId={live.id} />}
           {method.code === "venue" && <p className="text-sm">Quote registration ID <strong>{reference}</strong> at the venue desk. Your seat stays unconfirmed until the payment is recorded by the team.</p>}
-          {method.code !== "razorpay" && !isOfflineMethod(method.code) && <ProofForm onSubmit={onProof} pending={pending} />}
+          {method.code !== "razorpay" && method.code !== "stripe" && !isOfflineMethod(method.code) && <ProofForm onSubmit={onProof} pending={pending} />}
           <button type="button" className="text-sm underline" onClick={() => setView({ ...view, payment: null })}>Use a different method</button>
         </div>)}
 
